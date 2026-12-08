@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KSU 内测版监控</string>
+    <string name="empty">暂无构建数据\n下拉刷新，或检查网络 / 先在菜单设置 GitHub Token</string>
+</resources>

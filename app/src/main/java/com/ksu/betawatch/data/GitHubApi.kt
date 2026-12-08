@@ -1,0 +1,123 @@
+package com.ksu.betawatch.data
+
+import com.ksu.betawatch.model.Build
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.zip.ZipInputStream
+
+/**
+ * KernelSU 的 CI（GitHub Actions「Build Manager」工作流）客户端。
+ * 监控 main 分支的构建：列表无需 token（公开 API）；下载 APK 需要 GitHub token（Actions: read）。
+ */
+object GitHubApi {
+
+    private const val OWNER = "tiann"
+    private const val REPO = "KernelSU"
+    private const val WORKFLOW = "build-manager.yml"
+    private const val BRANCH = "main"
+    private const val API = "https://api.github.com"
+    private const val UA = "KSUBetaWatcher/1.0"
+
+    fun fetchRuns(token: String?, limit: Int = 15): List<Build> {
+        val url = "$API/repos/$OWNER/$REPO/actions/workflows/$WORKFLOW/runs?branch=$BRANCH&per_page=$limit"
+        val body = httpGet(url, token)
+        val arr = JSONObject(body).getJSONArray("workflow_runs")
+        val out = ArrayList<Build>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out += Build(
+                runId = o.getLong("id"),
+                runNumber = o.optLong("run_number", 0),
+                sha = o.optString("head_sha", "").take(10),
+                title = firstLine(o.optString("display_title", o.optString("name", ""))),
+                status = o.optString("status", ""),
+                conclusion = if (o.isNull("conclusion")) null else o.optString("conclusion"),
+                createdAt = parseIso(o.optString("created_at")),
+                runUrl = o.optString("html_url", "")
+            )
+        }
+        out.sortByDescending { it.runId }
+        return out
+    }
+
+    /** 找到某次构建的最终 manager APK 产物，返回 (artifactId, sizeBytes)，找不到返回 null。 */
+    fun findManagerArtifact(runId: Long, token: String?): Pair<Long, Long>? {
+        val url = "$API/repos/$OWNER/$REPO/actions/runs/$runId/artifacts"
+        val body = httpGet(url, token)
+        val arr = JSONObject(body).getJSONArray("artifacts")
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            if (o.optString("name") == "manager" && !o.optBoolean("expired", false)) {
+                return o.getLong("id") to o.optLong("size_in_bytes", 0)
+            }
+        }
+        return null
+    }
+
+    /** 下载 artifact zip 并解出其中的 .apk，返回本地 APK 文件。 */
+    fun downloadApk(artifactId: Long, token: String, destDir: File): File {
+        val url = "$API/repos/$OWNER/$REPO/actions/artifacts/$artifactId/zip"
+        val zipFile = File(destDir, "manager-$artifactId.zip")
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", UA)
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Authorization", "Bearer $token")
+            instanceFollowRedirects = true
+            connectTimeout = 30000
+            readTimeout = 180000
+        }
+        if (conn.responseCode !in 200..299) {
+            throw IOException("APK 产物下载失败 HTTP ${conn.responseCode}")
+        }
+        conn.inputStream.use { input -> zipFile.outputStream().use { out -> input.copyTo(out) } }
+
+        var apk: File? = null
+        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory && entry.name.endsWith(".apk", true)) {
+                    val f = File(destDir, "KernelSU-$artifactId.apk")
+                    f.outputStream().use { out -> zis.copyTo(out) }
+                    apk = f
+                    break
+                }
+                entry = zis.nextEntry
+            }
+        }
+        zipFile.delete()
+        return apk ?: throw IOException("产物里没有找到 APK")
+    }
+
+    private fun httpGet(url: String, token: String?): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", UA)
+            setRequestProperty("Accept", "application/vnd.github+json")
+            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+            connectTimeout = 20000
+            readTimeout = 30000
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(200)
+            throw IOException("GitHub API $code ${err ?: ""}".trim())
+        }
+        return conn.inputStream.bufferedReader().use { it.readText() }
+    }
+
+    private fun firstLine(s: String): String = s.lineSequence().firstOrNull()?.take(160) ?: ""
+
+    private fun parseIso(s: String): Long = try {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        fmt.parse(s)?.time ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
+}

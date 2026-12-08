@@ -1,0 +1,113 @@
+package com.ksu.betawatch.util
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build as AndroidBuild
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.ksu.betawatch.R
+import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.ui.MainActivity
+
+object Notifications {
+
+    private const val CHANNEL_BUILD = "ksu_build"
+    private const val CHANNEL_DOWNLOAD = "ksu_download"
+
+    fun ensureChannels(context: Context) {
+        if (AndroidBuild.VERSION.SDK_INT < AndroidBuild.VERSION_CODES.O) return
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_BUILD, "新构建提醒", NotificationManager.IMPORTANCE_HIGH)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_DOWNLOAD, "下载状态", NotificationManager.IMPORTANCE_LOW)
+        )
+    }
+
+    private fun canPost(context: Context): Boolean {
+        if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
+    fun notifyNewBuild(context: Context, build: Build) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            context, build.runId.toInt(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = "KSU 内测版新构建 ${build.versionLabel}"
+        val text = "${build.sha} · ${build.title}".ifBlank { "发现新 CI 构建" }
+        val n = NotificationCompat.Builder(context, CHANNEL_BUILD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(build.runId.toInt(), n)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun notifyDownloadStart(context: Context, label: String) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("正在下载 $label")
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1001, n)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun notifyDownloadDone(context: Context, label: String) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("$label 下载完成")
+            .setContentText("正在打开安装界面")
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1001, n)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun notifyError(context: Context, message: String) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("KSU 内测版监控")
+            .setContentText(message)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1002, n)
+        } catch (_: Exception) {
+        }
+    }
+}
