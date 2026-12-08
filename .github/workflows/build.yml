@@ -50,4 +50,4 @@ jobs:
           name: Build ${{ github.run_number }}
           body: "Automated build from ${{ github.sha }}"
           files: app/build/outputs/apk/debug/app-debug.apk
-          prerelease: true
+          prerelease: false
