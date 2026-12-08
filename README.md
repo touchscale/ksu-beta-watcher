@@ -20,7 +20,7 @@
 
 仓库已配置工作流 `.github/workflows/build.yml`：
 - 每次 push 到 `main` 分支 → 自动编译 debug APK。
-- APK 会作为 Actions 产物上传，并在 Releases 创建一个 `build-<编号>` 预发布，可直接下载。
+- APK 会作为 Actions 产物上传，并在 Releases 创建一个 `build-<编号>` 发布，可直接下载。
 
 ## 技术栈
 
