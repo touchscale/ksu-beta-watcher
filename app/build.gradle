@@ -6,6 +6,12 @@ plugins {
 def appVersionName = project.findProperty("appVersionName") ?: "1.1.0"
 def appVersionCode = (project.findProperty("appVersionCode") ?: "2").toString().toInteger()
 
+def ksStoreFile = project.findProperty("ksStoreFile") as String
+def ksStorePassword = project.findProperty("ksStorePassword") as String
+def ksKeyAlias = project.findProperty("ksKeyAlias") as String
+def ksKeyPassword = project.findProperty("ksKeyPassword") as String
+def useKeystore = ksStoreFile != null && new File(ksStoreFile).exists()
+
 android {
     namespace 'com.ksu.betawatch'
     compileSdk 34
@@ -18,8 +24,27 @@ android {
         versionName appVersionName
     }
 
-    buildTypes {
+    signingConfigs {
         release {
+            if (useKeystore) {
+                storeFile file(ksStoreFile)
+                storePassword ksStorePassword
+                keyAlias ksKeyAlias
+                keyPassword ksKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (useKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+        release {
+            if (useKeystore) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

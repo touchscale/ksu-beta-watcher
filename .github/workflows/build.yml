@@ -42,8 +42,19 @@ jobs:
           echo "vname=1.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "vcode=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Decode signing keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ci-keystore.jks
+
       - name: Build debug APK
-        run: gradle assembleDebug -PappVersionName=${{ steps.meta.outputs.vname }} -PappVersionCode=${{ steps.meta.outputs.vcode }} --no-daemon
+        run: |
+          gradle assembleDebug \
+            -PappVersionName=${{ steps.meta.outputs.vname }} \
+            -PappVersionCode=${{ steps.meta.outputs.vcode }} \
+            -PksStoreFile="$PWD/ci-keystore.jks" \
+            -PksStorePassword="${{ secrets.KEYSTORE_PASSWORD }}" \
+            -PksKeyAlias="${{ secrets.KEY_ALIAS }}" \
+            -PksKeyPassword="${{ secrets.KEY_PASSWORD }}" \
+            --no-daemon
 
       - name: Build changelog
         id: notes
