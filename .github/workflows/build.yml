@@ -14,6 +14,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -36,24 +39,30 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ksu-beta-watcher-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Read app version
-        id: ver
+      - name: Read version and build changelog
+        id: meta
         run: |
           v=$(grep -m1 'versionName' app/build.gradle | sed -E 's/.*versionName[[:space:]]+"([^"]+)".*/\1/')
           echo "version=$v" >> "$GITHUB_OUTPUT"
+
+          prev=$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)
+          if [ -n "$prev" ]; then
+            log=$(git log "${prev}..HEAD" --pretty=format:'- %s (%h)' 2>/dev/null || true)
+          else
+            log=$(git log --pretty=format:'- %s (%h)' 2>/dev/null | head -40 || true)
+          fi
+          if [ -z "$log" ]; then log='- 本次构建无代码提交变更'; fi
+
+          echo "changelog<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$log" >> "$GITHUB_OUTPUT"
+          echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: v${{ steps.ver.outputs.version }}
-          generate_release_notes: true
+          name: v${{ steps.meta.outputs.version }}
+          body: ${{ steps.meta.outputs.changelog }}
           files: app/build/outputs/apk/debug/app-debug.apk
           prerelease: false
