@@ -36,15 +36,18 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Read version and build changelog
+      - name: Compute version
         id: meta
         run: |
-          v=$(grep -m1 'versionName' app/build.gradle | sed -E 's/.*versionName[[:space:]]+"([^"]+)".*/\1/')
-          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "vname=1.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "vcode=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Build debug APK
+        run: gradle assembleDebug -PappVersionName=${{ steps.meta.outputs.vname }} -PappVersionCode=${{ steps.meta.outputs.vcode }} --no-daemon
+
+      - name: Build changelog
+        id: notes
+        run: |
           prev=$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)
           if [ -n "$prev" ]; then
             log=$(git log "${prev}..HEAD" --pretty=format:'- %s (%h)' 2>/dev/null || true)
@@ -52,7 +55,6 @@ jobs:
             log=$(git log --pretty=format:'- %s (%h)' 2>/dev/null | head -40 || true)
           fi
           if [ -z "$log" ]; then log='- 本次构建无代码提交变更'; fi
-
           echo "changelog<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$log" >> "$GITHUB_OUTPUT"
           echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
@@ -62,7 +64,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: v${{ steps.meta.outputs.version }}
-          body: ${{ steps.meta.outputs.changelog }}
+          name: v${{ steps.meta.outputs.vname }}
+          body: ${{ steps.notes.outputs.changelog }}
           files: app/build/outputs/apk/debug/app-debug.apk
           prerelease: false

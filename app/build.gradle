@@ -3,6 +3,9 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def appVersionName = project.findProperty("appVersionName") ?: "1.1.0"
+def appVersionCode = (project.findProperty("appVersionCode") ?: "2").toString().toInteger()
+
 android {
     namespace 'com.ksu.betawatch'
     compileSdk 34
@@ -11,8 +14,8 @@ android {
         applicationId "com.ksu.betawatch"
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName "1.1.0"
+        versionCode appVersionCode
+        versionName appVersionName
     }
 
     buildTypes {
