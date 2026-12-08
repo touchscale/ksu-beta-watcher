@@ -21,6 +21,10 @@ class Prefs(context: Context) {
 
     fun setLastCheck(v: Long) = sp.edit().putLong("last_check", v).apply()
 
+    fun getLastShownUpdateVersion(): String = sp.getString("last_shown_update_version", "") ?: ""
+
+    fun setLastShownUpdateVersion(v: String) = sp.edit().putString("last_shown_update_version", v).apply()
+
     fun saveBuilds(list: List<Build>) {
         val arr = JSONArray()
         for (b in list) {

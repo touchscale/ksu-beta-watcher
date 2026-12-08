@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -21,6 +22,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
+import com.ksu.betawatch.data.Prefs
+import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.InstalledKsu
@@ -33,6 +36,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var repo: BuildRepository
+    private lateinit var prefs: Prefs
     private lateinit var adapter: BuildAdapter
     private lateinit var swipe: SwipeRefreshLayout
     private lateinit var recycler: RecyclerView
@@ -44,11 +48,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         repo = BuildRepository(this)
+        prefs = Prefs(this)
         Notifications.ensureChannels(this)
 
         findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_refresh -> { refresh(); true }
+                R.id.action_check_update -> { doCheckUpdate(manual = true); true }
                 R.id.action_token -> { showTokenDialog(); true }
                 else -> false
             }
@@ -75,6 +81,9 @@ class MainActivity : AppCompatActivity() {
 
         render(repo.loadCached())
         refresh()
+
+        // 打开应用自动检查更新
+        doCheckUpdate(manual = false)
     }
 
     private fun refresh() {
@@ -97,11 +106,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(list: List<Build>) {
         val inst = InstalledKsu.read(this)
-        val latest = list.maxByOrNull { it.runId }
-        android.util.Log.i(
-            "KSUBeta",
-            "KSU installed=${inst.versionName} sha=${inst.sha} latest=${latest?.versionLabel} latestSha=${latest?.sha} match=${InstalledKsu.matches(latest?.sha, inst.sha)}"
-        )
         adapter.installedSha = inst.sha
         adapter.latestRunId = list.maxOfOrNull { it.runId } ?: 0L
         adapter.submit(list.take(15))
@@ -123,12 +127,79 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openUrl(url: String) {
+        if (url.isBlank()) return
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {
             Toast.makeText(this, "无法打开链接", Toast.LENGTH_SHORT).show()
         }
     }
+
+    // ---------- 应用自身更新检查 ----------
+
+    private fun currentVersionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        "?"
+    }
+
+    private fun doCheckUpdate(manual: Boolean) {
+        if (manual) Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val result = UpdateChecker.check(this, repo.getToken())
+            runOnUiThread {
+                when (result) {
+                    is UpdateChecker.Result.Update -> {
+                        android.util.Log.i("KSUBeta", "update available: ${result.info.latestVersion}")
+                        val info = result.info
+                        val lastShown = prefs.getLastShownUpdateVersion()
+                        if (manual || info.latestVersion != lastShown) {
+                            showUpdateDialog(info)
+                            prefs.setLastShownUpdateVersion(info.latestVersion)
+                        }
+                    }
+                    UpdateChecker.Result.NoUpdate -> {
+                        android.util.Log.i("KSUBeta", "update check: no update")
+                        if (manual) Toast.makeText(this, "已是最新版本 v${currentVersionName()}", Toast.LENGTH_SHORT).show()
+                    }
+                    is UpdateChecker.Result.Error -> {
+                        android.util.Log.i("KSUBeta", "update check failed: ${result.message}")
+                        if (manual) Toast.makeText(this, "检查更新失败：${result.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun showUpdateDialog(info: UpdateChecker.Info) {
+        val sb = StringBuilder()
+        sb.append("当前版本：v${info.currentVersion}\n")
+        sb.append("最新版本：v${info.latestVersion}\n\n")
+        if (info.entries.isEmpty()) {
+            sb.append("（本次更新无详细变更记录）")
+        } else {
+            sb.append("【中文更新日志】\n")
+            info.entries.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.zh}\n") }
+            sb.append("\n【English Changelog】\n")
+            info.entries.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.en}\n") }
+        }
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val tv = TextView(this).apply {
+            text = sb.toString()
+            setPadding(pad, pad / 2, pad, 0)
+            setTextIsSelectable(true)
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        AlertDialog.Builder(this)
+            .setTitle("发现新版本 v${info.latestVersion}")
+            .setView(scroll)
+            .setPositiveButton("去下载") { _, _ -> openUrl(info.releaseUrl) }
+            .setNegativeButton("以后再说", null)
+            .show()
+    }
+
+    // ---------- 设置 Token ----------
 
     private fun showTokenDialog(promptOnly: Boolean = false) {
         val input = EditText(this).apply {

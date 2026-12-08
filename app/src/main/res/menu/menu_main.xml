@@ -6,6 +6,10 @@
         android:title="刷新"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_check_update"
+        android:title="检查更新"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_token"
         android:title="设置 GitHub Token"
         app:showAsAction="never" />
