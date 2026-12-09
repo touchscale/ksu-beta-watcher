@@ -28,6 +28,7 @@ object ApkDownloader {
         }
         Notifications.notifyDownloadStart(context, build.versionLabel)
         DownloadService.start(context, build.versionLabel)
+        AstraIslandReporter.update(context, build.versionLabel, -1)
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
@@ -47,6 +48,7 @@ object ApkDownloader {
                         lastPct = pct
                         lastEmit = now
                         Notifications.notifyDownloadProgress(context, build.versionLabel, pct)
+                        AstraIslandReporter.update(context, build.versionLabel, pct)
                         onProgress?.invoke(pct)
                     }
                 }
@@ -71,13 +73,16 @@ object ApkDownloader {
                 // 用临时 APK 安装（可靠）。注意：安装器是异步读取的，绝不能在这里立即删除临时文件，
                 // 否则安装器打开时文件已被删，会报“没有文件/读取不到”。
                 Notifications.notifyDownloadProgress(context, build.versionLabel, 100)
+                AstraIslandReporter.update(context, build.versionLabel, 100)
                 onProgress?.invoke(100)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, build.versionLabel)
+                AstraIslandReporter.finish(context, build.versionLabel, true)
                 onFinished?.invoke(true, null)
             } catch (e: Exception) {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
                 Notifications.notifyError(context, msg)
+                AstraIslandReporter.finish(context, build.versionLabel, false)
                 onFinished?.invoke(false, msg)
             } finally {
                 DownloadService.stop(context)
@@ -102,6 +107,7 @@ object ApkDownloader {
         }
         Notifications.notifyDownloadStart(context, "v$version")
         DownloadService.start(context, "v$version")
+        AstraIslandReporter.update(context, "v$version", -1)
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
@@ -143,6 +149,7 @@ object ApkDownloader {
                                     lastPct = pct
                                     lastEmit = now
                                     Notifications.notifyDownloadProgress(context, "v$version", pct)
+                                    AstraIslandReporter.update(context, "v$version", pct)
                                     onProgress?.invoke(pct)
                                 }
                             }
@@ -159,13 +166,16 @@ object ApkDownloader {
                 }
                 com.ksu.betawatch.data.Prefs(context).setPendingSelfTemp(apk.absolutePath)
                 Notifications.notifyDownloadProgress(context, "v$version", 100)
+                AstraIslandReporter.update(context, "v$version", 100)
                 onProgress?.invoke(100)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, "v$version")
+                AstraIslandReporter.finish(context, "v$version", true)
                 onFinished?.invoke(true, null)
             } catch (e: Exception) {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
                 Notifications.notifyError(context, msg)
+                AstraIslandReporter.finish(context, "v$version", false)
                 onFinished?.invoke(false, msg)
             } finally {
                 DownloadService.stop(context)
