@@ -13,7 +13,7 @@
 ## 使用
 
 1. 打开应用，允许通知权限。
-2. 菜单 →「设置 GitHub Token」：粘贴一个带 `Actions: read` 权限的 GitHub Token（仅存本机）。
+2. 菜单 →「设置 GitHub Token」：可选「使用内置 Token」（无需填写，用 APK 内 AES-256-GCM 加密保存的 token 现解密调用，本机不落明文），也可「使用自己的 Token」粘贴一个带 `Actions: read` 权限的 Token。
 3. 点击某条构建的「下载」即可下载并安装该内测版。
 
 ## GitHub Actions 自动构建

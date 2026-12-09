@@ -22,6 +22,13 @@ class BuildRepository(private val context: Context) {
 
     fun getToken(): String = prefs.getToken()
 
+    fun getCustomToken(): String = prefs.getCustomToken()
+
+    fun tokenStateLabel(): String = prefs.tokenStateLabel()
+
+    /** 切换到内置 Token：直接现解密调用，不在本机保存明文。 */
+    fun useBuiltinToken(): Boolean = prefs.useBuiltinToken()
+
     fun setToken(value: String) = prefs.setToken(value)
 
     fun getLastCheck(): Long = prefs.getLastCheck()

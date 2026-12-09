@@ -23,7 +23,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
-import com.ksu.betawatch.data.BuiltInToken
 import com.ksu.betawatch.data.Prefs
 import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
@@ -125,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val updateHint = if (inst.installed && latest != null &&
             !InstalledKsu.matches(latest.sha, inst.sha)
         ) "  ·  ⬆ 有更新" else ""
-        val tokenState = if (repo.getToken().isBlank()) "未设 Token" else "Token 已设"
+        val tokenState = repo.tokenStateLabel()
         infoView.text = "$installedStr  ·  $latestStr$updateHint  ·  $tokenState"
     }
 
@@ -220,9 +219,10 @@ class MainActivity : AppCompatActivity() {
     // ---------- 设置 Token ----------
 
     private fun showTokenChoiceDialog() {
-        val options = arrayOf("使用自带的 Token", "自己设置")
+        val current = repo.tokenStateLabel()
+        val options = arrayOf("使用内置 Token（推荐，无需填写）", "使用自己的 Token")
         AlertDialog.Builder(this)
-            .setTitle("设置 GitHub Token")
+            .setTitle("GitHub Token · 当前：$current")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> useBuiltinToken()
@@ -233,21 +233,20 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** 使用内置（加密存储）的 Token，直接解密调用。 */
+    /** 使用内置（AES-GCM 加密写在 APK 内）的 Token，选择后直接解密调用。 */
     private fun useBuiltinToken() {
-        val t = BuiltInToken.get()
-        if (t.isNullOrBlank()) {
-            Toast.makeText(this, "内置 Token 读取失败", Toast.LENGTH_SHORT).show()
+        if (!repo.useBuiltinToken()) {
+            Toast.makeText(this, "内置 Token 解密失败", Toast.LENGTH_SHORT).show()
+            render(repo.loadCached())
             return
         }
-        repo.setToken(t)
         render(repo.loadCached())
         Toast.makeText(this, "已使用内置 Token", Toast.LENGTH_SHORT).show()
     }
 
     private fun showTokenDialog(promptOnly: Boolean = false) {
         val input = EditText(this).apply {
-            setText(repo.getToken())
+            setText(repo.getCustomToken())
             hint = "github_pat_... 或 ghp_..."
         }
         val wrap = LinearLayout(this).apply {
@@ -258,13 +257,14 @@ class MainActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("设置 GitHub Token")
-            .setMessage("下载 APK 需要一个带 Actions: read 权限的 GitHub token。仅保存在本机。生成：GitHub → Settings → Developer settings → Personal access tokens。")
+            .setMessage("下载 APK 需要一个带 Actions: read 权限的 GitHub token。留空保存表示清除。若不想填写，可直接选择「使用内置 Token」。")
             .setView(wrap)
             .setPositiveButton("保存") { _, _ ->
                 repo.setToken(input.text.toString().trim())
                 render(repo.loadCached())
-                if (promptOnly) Toast.makeText(this, "已保存 Token", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "已保存 Token", Toast.LENGTH_SHORT).show()
             }
+            .setNeutralButton("用内置的") { _, _ -> useBuiltinToken() }
             .setNegativeButton("取消", null)
             .show()
     }

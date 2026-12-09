@@ -11,9 +11,65 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("ksu_beta_watch", Context.MODE_PRIVATE)
     private var transCache: MutableMap<String, String>? = null
 
-    fun getToken(): String = sp.getString("github_token", "") ?: ""
+    // ---------- GitHub Token ----------
+    // 两种来源：内置（AES-GCM 加密写在 APK 里）与自定义（用户自己填）。
+    // 内置模式下只记录来源标记，本机不落明文，用的时候现解密。
 
-    fun setToken(v: String) = sp.edit().putString("github_token", v.trim()).apply()
+    fun getCustomToken(): String = sp.getString(KEY_TOKEN, "") ?: ""
+
+    /** 当前 token 来源：internal / custom / 空。会顺带迁移旧版本明文存储。 */
+    fun getTokenMode(): String {
+        val mode = sp.getString(KEY_TOKEN_MODE, "") ?: ""
+        if (mode.isNotBlank()) return mode
+        val legacy = getCustomToken()
+        if (legacy.isBlank()) return ""
+        val migrated = if (legacy == BuiltInToken.get()) MODE_INTERNAL else MODE_CUSTOM
+        sp.edit()
+            .putString(KEY_TOKEN_MODE, migrated)
+            .apply {
+                if (migrated == MODE_INTERNAL) remove(KEY_TOKEN)
+            }
+            .apply()
+        return migrated
+    }
+
+    fun getToken(): String = when (getTokenMode()) {
+        MODE_INTERNAL -> BuiltInToken.get().orEmpty()
+        MODE_CUSTOM -> getCustomToken()
+        else -> ""
+    }
+
+    /** 选择“使用自带 Token”：直接解密内置 token，不写入明文。返回内置 token 是否可用。 */
+    fun useBuiltinToken(): Boolean {
+        val ok = !BuiltInToken.get().isNullOrBlank()
+        sp.edit().putString(KEY_TOKEN_MODE, MODE_INTERNAL).remove(KEY_TOKEN).apply()
+        return ok
+    }
+
+    /** 自定义 token；传空表示清除。 */
+    fun setToken(v: String) {
+        val t = v.trim()
+        if (t.isEmpty()) {
+            sp.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_MODE).apply()
+        } else {
+            sp.edit().putString(KEY_TOKEN, t).putString(KEY_TOKEN_MODE, MODE_CUSTOM).apply()
+        }
+    }
+
+    fun clearToken() = sp.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_MODE).apply()
+
+    fun tokenStateLabel(): String = when (getTokenMode()) {
+        MODE_INTERNAL -> if (getToken().isBlank()) "内置 Token 异常" else "内置 Token"
+        MODE_CUSTOM -> if (getCustomToken().isBlank()) "未设 Token" else "自定义 Token"
+        else -> "未设 Token"
+    }
+
+    companion object {
+        private const val KEY_TOKEN = "github_token"
+        private const val KEY_TOKEN_MODE = "token_mode"
+        const val MODE_INTERNAL = "internal"
+        const val MODE_CUSTOM = "custom"
+    }
 
     fun getLastNotifiedRunId(): Long = sp.getLong("last_notified_run_id", 0L)
 
