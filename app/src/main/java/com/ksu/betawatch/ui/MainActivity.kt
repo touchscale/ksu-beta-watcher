@@ -216,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             !InstalledKsu.matches(latest.sha, inst.sha)
         ) "  ·  ⬆ 有更新" else ""
         val tokenState = repo.tokenStateLabel()
-        infoView.text = "$installedStr\n$latestStr$updateHint  ·  $tokenState"
+        infoView.text = "$installedStr  ·  $latestStr$updateHint  ·  $tokenState"
     }
 
     private fun openUrl(url: String) {
