@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.util.InstalledKsu
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -69,6 +70,8 @@ fun KsuApp(
     info: String,
     tab: Int,
     refreshing: Boolean,
+    installedSha: String?,
+    latestRunId: Long,
     settings: SettingsSummary,
     onTab: (Int) -> Unit,
     onRefresh: () -> Unit,
@@ -143,9 +146,13 @@ fun KsuApp(
                         PullToRefresh(
                             isRefreshing = refreshing,
                             onRefresh = onRefresh,
+                            refreshTexts = listOf("下拉刷新", "释放刷新", "正在刷新…"),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            HomeScreen(builds, info, onDownload, onCopy, onOpen)
+                            HomeScreen(
+                                builds, info, installedSha, latestRunId,
+                                onDownload, onCopy, onOpen
+                            )
                         }
                     } else {
                         SettingsScreen(settings, onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate)
@@ -160,6 +167,8 @@ fun KsuApp(
 private fun HomeScreen(
     builds: List<Build>,
     info: String,
+    installedSha: String?,
+    latestRunId: Long,
     onDownload: (Build) -> Unit,
     onCopy: (Build) -> Unit,
     onOpen: (Build) -> Unit
@@ -179,14 +188,16 @@ private fun HomeScreen(
                     modifier = Modifier.padding(16.dp),
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
-        items(builds) { b -> BuildCard(b, onDownload, onCopy, onOpen) }
+        items(builds) { b ->
+            BuildCard(b, installedSha, latestRunId, onDownload, onCopy, onOpen)
+        }
         item { Spacer(Modifier.height(96.dp)) }
     }
 }
@@ -194,6 +205,8 @@ private fun HomeScreen(
 @Composable
 private fun BuildCard(
     b: Build,
+    installedSha: String?,
+    latestRunId: Long,
     onDownload: (Build) -> Unit,
     onCopy: (Build) -> Unit,
     onOpen: (Build) -> Unit
@@ -206,9 +219,17 @@ private fun BuildCard(
                 Text(b.versionTag ?: "", fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
             }
             Text("Branch: main", fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceSecondary)
+            val isCurrent = InstalledKsu.matches(b.sha, installedSha)
+            val isLatest = b.runId == latestRunId
+            val tag = when {
+                isCurrent && isLatest -> "   ✓ 当前·最新"
+                isCurrent -> "   ✓ 当前"
+                isLatest -> "   ⬆ 最新"
+                else -> ""
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = b.versionLabel,
+                    text = b.versionLabel + tag,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.primary
@@ -222,7 +243,11 @@ private fun BuildCard(
                 color = MiuixTheme.colorScheme.onSurface
             )
             Row(modifier = Modifier.fillMaxWidth()) {
-                TextButton("下载", onClick = { onDownload(b) }, modifier = Modifier.weight(1f))
+                TextButton(
+                    text = if (isCurrent) "重装" else "下载",
+                    onClick = { onDownload(b) },
+                    modifier = Modifier.weight(1f)
+                )
                 TextButton("复制", onClick = { onCopy(b) }, modifier = Modifier.weight(1f))
                 TextButton("打开原文", onClick = { onOpen(b) }, modifier = Modifier.weight(1f))
             }

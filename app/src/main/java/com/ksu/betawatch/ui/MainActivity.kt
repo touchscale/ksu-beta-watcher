@@ -23,6 +23,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
@@ -48,6 +49,8 @@ class MainActivity : AppCompatActivity() {
     private var infoState by mutableStateOf("")
     private var tabState by mutableIntStateOf(0)
     private var refreshing by mutableStateOf(false)
+    private var installedSha by mutableStateOf<String?>(null)
+    private var latestRunId by mutableLongStateOf(0L)
     private var settingsTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +66,8 @@ class MainActivity : AppCompatActivity() {
                 info = infoState,
                 tab = tabState,
                 refreshing = refreshing,
+                installedSha = installedSha,
+                latestRunId = latestRunId,
                 settings = settingsSummary(tick),
                 onTab = { tabState = it },
                 onRefresh = { refresh() },
@@ -122,6 +127,8 @@ class MainActivity : AppCompatActivity() {
         val inst = InstalledKsu.read(this)
         val shown = list.take(prefs.getBuildLimit())
         buildsState = shown
+        installedSha = inst.sha
+        latestRunId = shown.maxOfOrNull { it.runId } ?: 0L
         val installedStr = if (inst.installed) "已装 ${inst.label}" else "未检测到 KernelSU"
         val latest = shown.maxByOrNull { it.runId }
         val latestStr = latest?.let { "最新 ${it.versionLabel}" } ?: "最新 -"
