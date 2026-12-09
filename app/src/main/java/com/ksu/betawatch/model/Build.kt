@@ -1,7 +1,13 @@
 package com.ksu.betawatch.model
 
-/** 一条更新日志（英文原文 + 中文译文），格式 "subject by 作者"。 */
-data class CommitEntry(val en: String, val zh: String)
+/**
+ * 一条更新日志：英文原文 subject、中文译文 zhSubject、作者。
+ * 内联展示用英文 enLine（"subject by 作者"）；复制用中文 zhLine（"中文，作者 作者"）。
+ */
+data class CommitEntry(val subject: String, val zhSubject: String, val author: String) {
+    val enLine: String get() = if (author.isBlank()) subject else "$subject by $author"
+    val zhLine: String get() = if (author.isBlank()) zhSubject else "$zhSubject，作者 $author"
+}
 
 /**
  * 一次 GitHub Actions「Build Manager」CI 构建。

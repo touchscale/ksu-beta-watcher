@@ -66,7 +66,7 @@ class Prefs(context: Context) {
         for (b in list) {
             val cl = JSONArray()
             for (e in b.changelog) {
-                cl.put(JSONObject().put("en", e.en).put("zh", e.zh))
+                cl.put(JSONObject().put("subject", e.subject).put("zhSubject", e.zhSubject).put("author", e.author))
             }
             arr.put(
                 JSONObject().apply {
@@ -98,7 +98,7 @@ class Prefs(context: Context) {
                 if (clArr != null) {
                     for (j in 0 until clArr.length()) {
                         val e = clArr.getJSONObject(j)
-                        cl.add(CommitEntry(e.optString("en"), e.optString("zh")))
+                        cl.add(CommitEntry(e.optString("subject"), e.optString("zhSubject"), e.optString("author")))
                     }
                 }
                 out += Build(

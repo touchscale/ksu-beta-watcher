@@ -46,7 +46,6 @@ class BuildAdapter(
         private val versionTv: TextView = itemView.findViewById(R.id.tv_version)
         private val dateTv: TextView = itemView.findViewById(R.id.tv_date)
         private val changelogTv: TextView = itemView.findViewById(R.id.tv_changelog)
-        private val zhTv: TextView = itemView.findViewById(R.id.tv_zh)
         private val downloadBtn: TextView = itemView.findViewById(R.id.btn_download)
         private val copyBtn: TextView = itemView.findViewById(R.id.btn_copy)
         private val openBtn: TextView = itemView.findViewById(R.id.btn_open)
@@ -65,19 +64,11 @@ class BuildAdapter(
             versionTv.text = b.versionLabel + tag
             dateTv.text = formatDate(b.createdAt)
 
-            // 引号框：英文原文（与 Telegram 一致，每条一行，无序号）
-            if (b.changelog.isEmpty()) {
-                changelogTv.text = "（无更新日志）"
+            // 内联引号框：英文原文（与 Telegram 一致，每条一行）
+            changelogTv.text = if (b.changelog.isEmpty()) {
+                "（无更新日志）"
             } else {
-                changelogTv.text = b.changelog.joinToString("\n") { it.en }
-            }
-
-            // 中文翻译另起一行
-            if (b.changelog.isEmpty()) {
-                zhTv.visibility = View.GONE
-            } else {
-                zhTv.visibility = View.VISIBLE
-                zhTv.text = "中文：\n" + b.changelog.mapIndexed { i, e -> "${i + 1}. ${e.zh}" }.joinToString("\n")
+                b.changelog.joinToString("\n") { it.enLine }
             }
 
             downloadBtn.isEnabled = b.isSuccess
@@ -87,23 +78,22 @@ class BuildAdapter(
             openBtn.setOnClickListener { onOpen(b) }
 
             copyBtn.setOnClickListener {
-                val block = buildCopyText(b)
                 val cm = itemView.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("KSU ${b.versionLabel}", block))
-                Toast.makeText(itemView.context, "已复制 ${b.versionLabel} 更新日志", Toast.LENGTH_SHORT).show()
+                cm.setPrimaryClip(ClipData.newPlainText("KSU ${b.versionLabel}", buildCopyText(b)))
+                Toast.makeText(itemView.context, "已复制 ${b.versionLabel} 中文更新日志", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    /** 复制用的整段文本（Manager / Branch / #ci + 英文提交，和 Telegram 一致）。 */
+    /** 复制用的中文文本（管理器 / 分支 / #ci + 中文提交，作者）。 */
     private fun buildCopyText(b: Build): String {
         val sb = StringBuilder()
-        sb.append("Manager\n")
-        sb.append("Branch: main\n")
+        sb.append("管理器\n")
+        sb.append("分支：main\n")
         sb.append(b.versionLabel)
         if (b.changelog.isNotEmpty()) {
-            sb.append("\n\n")
-            sb.append(b.changelog.joinToString("\n") { it.en })
+            sb.append("\n")
+            sb.append(b.changelog.joinToString("\n") { it.zhLine })
         }
         return sb.toString()
     }

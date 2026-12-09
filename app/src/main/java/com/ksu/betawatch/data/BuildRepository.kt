@@ -62,12 +62,10 @@ class BuildRepository(private val context: Context) {
             emptyList()
         }
         return raw.map { c ->
-            val en = if (c.author.isNotBlank()) "${c.subject} by ${c.author}" else c.subject
             val zhSubject = prefs.getTranslation(c.subject)
                 ?: Translator.enToZh(c.subject)?.also { prefs.putTranslation(c.subject, it) }
                 ?: c.subject
-            val zh = if (c.author.isNotBlank()) "$zhSubject by ${c.author}" else zhSubject
-            CommitEntry(en, zh)
+            CommitEntry(c.subject, zhSubject, c.author)
         }
     }
 
