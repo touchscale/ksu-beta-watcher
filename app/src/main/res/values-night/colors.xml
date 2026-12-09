@@ -3,4 +3,11 @@
     <!-- 深色模式：文字用更亮的蓝，日志框改为深色表面 -->
     <color name="version_text">#64B5F6</color>
     <color name="changelog_bg">#1A2330</color>
+
+    <color name="page_bg">#0E1013</color>
+    <color name="card_bg">#1B1E23</color>
+    <color name="nav_bg">#1B1E23</color>
+    <color name="nav_stroke">#2B3037</color>
+    <color name="nav_selected">#2B3037</color>
+    <color name="nav_icon">#E3E5E9</color>
 </resources>

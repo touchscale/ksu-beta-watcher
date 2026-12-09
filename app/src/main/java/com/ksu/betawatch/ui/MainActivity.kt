@@ -23,7 +23,6 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import com.google.android.material.appbar.MaterialToolbar
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
 import com.ksu.betawatch.data.Prefs
@@ -49,6 +48,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var infoView: TextView
     private var downloadDialog: AlertDialog? = null
 
+    private lateinit var screenHome: View
+    private lateinit var screenSettings: View
+    private lateinit var navHome: View
+    private lateinit var navSettings: View
+    private lateinit var settingsGeneral: LinearLayout
+    private lateinit var settingsDownload: LinearLayout
+    private lateinit var aboutText: TextView
+
+    private var rowLimit: TextView? = null
+    private var rowProxy: TextView? = null
+    private var rowToken: TextView? = null
+    private var rowDownload: TextView? = null
+    private var rowUpdate: TextView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -57,22 +70,23 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         Notifications.ensureChannels(this)
 
-        findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_refresh -> { refresh(); true }
-                R.id.action_check_update -> { doCheckUpdate(manual = true); true }
-                R.id.action_download_settings -> { showDownloadSettingsDialog(); true }
-                R.id.action_build_limit -> { showBuildLimitDialog(); true }
-                R.id.action_proxy -> { showProxyDialog(); true }
-                R.id.action_token -> { showTokenChoiceDialog(); true }
-                else -> false
-            }
-        }
-
         swipe = findViewById(R.id.swipe)
         recycler = findViewById(R.id.recycler)
         emptyView = findViewById(R.id.empty)
         infoView = findViewById(R.id.info)
+
+        screenHome = findViewById(R.id.screen_home)
+        screenSettings = findViewById(R.id.screen_settings)
+        navHome = findViewById(R.id.nav_home)
+        navSettings = findViewById(R.id.nav_settings)
+        settingsGeneral = findViewById(R.id.settings_general)
+        settingsDownload = findViewById(R.id.settings_download)
+        aboutText = findViewById(R.id.about_text)
+
+        setupSettings()
+        navHome.setOnClickListener { selectTab(0) }
+        navSettings.setOnClickListener { selectTab(1) }
+        selectTab(0)
 
         adapter = BuildAdapter(
             onDownload = { b -> startBuildDownload(b) },
@@ -90,6 +104,63 @@ class MainActivity : AppCompatActivity() {
 
         // 打开应用自动检查更新
         doCheckUpdate(manual = false)
+    }
+
+    // ---------- 底部导航 / 设置页 ----------
+
+    private fun selectTab(index: Int) {
+        screenHome.visibility = if (index == 0) View.VISIBLE else View.GONE
+        screenSettings.visibility = if (index == 1) View.VISIBLE else View.GONE
+        navHome.setBackgroundResource(if (index == 0) R.drawable.bg_nav_selected else 0)
+        navSettings.setBackgroundResource(if (index == 1) R.drawable.bg_nav_selected else 0)
+        navHome.alpha = if (index == 0) 1f else 0.55f
+        navSettings.alpha = if (index == 1) 1f else 0.55f
+        if (index == 1) updateSettingsSummaries()
+    }
+
+    private fun setupSettings() {
+        rowLimit = addSettingRow(settingsGeneral, "拉取条数") { showBuildLimitDialog() }
+        rowProxy = addSettingRow(settingsGeneral, "下载代理") { showProxyDialog() }
+        rowToken = addSettingRow(settingsDownload, "GitHub Token") { showTokenChoiceDialog() }
+        rowDownload = addSettingRow(settingsDownload, "下载设置") { showDownloadSettingsDialog() }
+        rowUpdate = addSettingRow(settingsDownload, "检查更新") { doCheckUpdate(manual = true) }
+        updateSettingsSummaries()
+    }
+
+    private fun addSettingRow(container: LinearLayout, title: String, onClick: () -> Unit): TextView {
+        val density = resources.displayMetrics.density
+        if (container.childCount > 0) {
+            val divider = View(this)
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (density).toInt().coerceAtLeast(1)
+            )
+            lp.marginStart = (20 * density).toInt()
+            divider.layoutParams = lp
+            divider.setBackgroundColor(ContextCompat.getColor(this, R.color.nav_stroke))
+            container.addView(divider)
+        }
+        val row = layoutInflater.inflate(R.layout.item_setting_row, container, false)
+        row.findViewById<TextView>(R.id.row_title).text = title
+        val summary = row.findViewById<TextView>(R.id.row_summary)
+        row.setOnClickListener { onClick() }
+        container.addView(row)
+        return summary
+    }
+
+    private fun updateSettingsSummaries() {
+        rowLimit?.text = "首页最多显示 ${prefs.getBuildLimit()} 条"
+        rowProxy?.text = if (prefs.getUseProxy()) {
+            "已开启 · ${DownloadProxy.BASE}"
+        } else {
+            "未开启（直连 GitHub）"
+        }
+        rowToken?.text = repo.tokenStateLabel()
+        rowDownload?.text = "Download/${prefs.getDownloadSubdir()} · 安装完成后删除安装包：${
+            if (prefs.getDeleteAfterInstall()) "开" else "关"
+        }"
+        rowUpdate?.text = "当前版本 v${currentVersionName()}"
+        aboutText.text = "KSUBetaWatcher v${currentVersionName()} · 监控 tiann/KernelSU CI 构建"
     }
 
     private fun refresh() {
@@ -326,6 +397,7 @@ class MainActivity : AppCompatActivity() {
             render(repo.loadCached())
             return
         }
+        updateSettingsSummaries()
         render(repo.loadCached())
         Toast.makeText(this, "已使用内置 Token", Toast.LENGTH_SHORT).show()
     }
@@ -347,6 +419,7 @@ class MainActivity : AppCompatActivity() {
             .setView(wrap)
             .setPositiveButton("保存") { _, _ ->
                 repo.setToken(input.text.toString().trim())
+                updateSettingsSummaries()
                 render(repo.loadCached())
                 Toast.makeText(this, "已保存 Token", Toast.LENGTH_SHORT).show()
             }
@@ -380,6 +453,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("保存") { _, _ ->
                 p.setDownloadSubdir(subInput.text.toString())
                 p.setDeleteAfterInstall(delCheck.isChecked)
+                updateSettingsSummaries()
                 Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("取消", null)
@@ -418,6 +492,7 @@ class MainActivity : AppCompatActivity() {
                     n < 1 || n > 100 -> input.error = "取值范围 1~100"
                     else -> {
                         p.setBuildLimit(n)
+                        updateSettingsSummaries()
                         dlg.dismiss()
                         Toast.makeText(this, "已保存：$n 条", Toast.LENGTH_SHORT).show()
                         refresh()
@@ -452,6 +527,7 @@ class MainActivity : AppCompatActivity() {
             .setView(wrap)
             .setPositiveButton("保存") { _, _ ->
                 p.setUseProxy(cb.isChecked)
+                updateSettingsSummaries()
                 Toast.makeText(
                     this,
                     if (cb.isChecked) "已开启代理下载" else "已关闭代理下载",
