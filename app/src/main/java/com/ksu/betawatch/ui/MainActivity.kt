@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -44,6 +45,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyView: TextView
     private lateinit var infoView: TextView
 
+    private val tokenPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val t = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }?.trim()
+                if (!t.isNullOrBlank()) {
+                    repo.setToken(t)
+                    render(repo.loadCached())
+                    Toast.makeText(this, "已使用 gh_token.txt 里的 Token", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "文件内容为空", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "读取失败：${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -57,7 +75,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_refresh -> { refresh(); true }
                 R.id.action_check_update -> { doCheckUpdate(manual = true); true }
                 R.id.action_download_settings -> { showDownloadSettingsDialog(); true }
-                R.id.action_token -> { showTokenDialog(); true }
+                R.id.action_token -> { showTokenChoiceDialog(); true }
                 else -> false
             }
         }
@@ -217,6 +235,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------- 设置 Token ----------
+
+    private fun showTokenChoiceDialog() {
+        val options = arrayOf("使用自带的 Token（gh_token.txt）", "自己设置")
+        AlertDialog.Builder(this)
+            .setTitle("设置 GitHub Token")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> tokenPicker.launch(arrayOf("*/*"))
+                    1 -> showTokenDialog()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
 
     private fun showTokenDialog(promptOnly: Boolean = false) {
         val input = EditText(this).apply {
