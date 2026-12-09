@@ -13,7 +13,7 @@ import com.astraisland.sdk.ProgressCard
 
 /**
  * 把下载进度投送到「星流 / 星河岛」。
- * 未安装星流或星河岛未启用时静默跳过，不影响正常通知栏进度。
+ * 未授权、未安装或星河岛未启用时返回失败，由调用方回退到系统实时通知。
  */
 object AstraIslandReporter {
 
@@ -27,57 +27,73 @@ object AstraIslandReporter {
     @Volatile
     private var lastPercent: Int = -1
 
-    /** 应用启动时提前连接，保证下载开始时能立刻判断星河岛是否可用。 */
+    /** 应用启动时提前连接，减少点下载时的等待。 */
     fun prepare(context: Context) {
         Thread {
             try {
-                ensureClient(context)
+                ensureClient(context, autoConnect = true)
             } catch (_: Throwable) {
             }
         }.start()
     }
 
-    /** 星流是否已安装（不要求星河岛已启用）。 */
-    fun isHostInstalled(context: Context): Boolean = try {
-        ensureClient(context)?.isHostInstalled() == true
-    } catch (_: Throwable) {
-        false
-    }
-
-    /** 当前是否已连接星河岛，可用于显示内容。 */
-    fun isActive(): Boolean = client?.isReady == true
-
-    /** 连接星河岛并在限定时间内等待就绪；返回是否可用。应在后台线程调用。 */
-    fun ensureReady(context: Context, timeoutMs: Long): Boolean {
+    /**
+     * 下载开始时调用：重新握手并真正投送一条内容。
+     * @return 星河岛是否接受（接受后调用方不应再使用系统实时进度）
+     */
+    fun begin(context: Context, label: String, percent: Int): Boolean {
+        lastLabel = label
+        lastPercent = percent
         val c = try {
-            ensureClient(context)
+            ensureClient(context, autoConnect = false)
         } catch (_: Throwable) {
             return false
         } ?: return false
-        if (c.isReady) return true
-        val deadline = System.currentTimeMillis() + timeoutMs
+        try {
+            c.disconnect()
+        } catch (_: Throwable) {
+        }
+        try {
+            c.connect()
+        } catch (_: Throwable) {
+            return false
+        }
+        val deadline = System.currentTimeMillis() + 2000
         while (System.currentTimeMillis() < deadline) {
-            if (c.isReady) return true
-            try {
-                Thread.sleep(50)
-            } catch (_: InterruptedException) {
-                break
+            when (c.state) {
+                IslandClient.State.READY -> break
+                IslandClient.State.NOT_INSTALLED, IslandClient.State.REJECTED -> return false
+                else -> {
+                    try {
+                        Thread.sleep(50)
+                    } catch (_: InterruptedException) {
+                        return false
+                    }
+                }
             }
         }
-        return c.isReady
+        if (!c.isReady) return false
+        return try {
+            c.start(buildActivity(label, percent)).accepted
+        } catch (_: Throwable) {
+            false
+        }
     }
 
-    fun update(context: Context, label: String, percent: Int) {
+    /**
+     * 更新进度。
+     * @return 星河岛是否仍然接受内容（false 时调用方应回退系统实时通知）
+     */
+    fun update(context: Context, label: String, percent: Int): Boolean {
         lastLabel = label
         lastPercent = percent
-        Thread {
-            try {
-                val c = ensureClient(context) ?: return@Thread
-                if (!c.isReady) return@Thread
-                c.update(buildActivity(label, percent))
-            } catch (_: Throwable) {
-            }
-        }.start()
+        val c = client ?: return false
+        if (!c.isReady) return false
+        return try {
+            c.update(buildActivity(label, percent)).accepted
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun finish(context: Context, label: String, success: Boolean) {
@@ -100,23 +116,29 @@ object AstraIslandReporter {
     }
 
     @Synchronized
-    private fun ensureClient(context: Context): IslandClient? {
+    private fun ensureClient(context: Context, autoConnect: Boolean): IslandClient {
         val app = context.applicationContext
-        val c = client ?: IslandClient(app).also { client = it }
-        if (c.isReady) return c
-        c.setCallback(object : IslandCallback() {
-            override fun onStateChanged(state: IslandClient.State) {
-                if (state == IslandClient.State.READY && lastLabel.isNotEmpty()) {
-                    Thread {
-                        try {
-                            c.update(buildActivity(lastLabel, lastPercent))
-                        } catch (_: Throwable) {
-                        }
-                    }.start()
+        val c = client ?: IslandClient(app).also { created ->
+            client = created
+            created.setCallback(object : IslandCallback() {
+                override fun onStateChanged(state: IslandClient.State) {
+                    if (state == IslandClient.State.READY && lastLabel.isNotEmpty()) {
+                        Thread {
+                            try {
+                                created.update(buildActivity(lastLabel, lastPercent))
+                            } catch (_: Throwable) {
+                            }
+                        }.start()
+                    }
                 }
+            })
+        }
+        if (autoConnect && !c.isReady) {
+            try {
+                c.connect()
+            } catch (_: Throwable) {
             }
-        })
-        c.connect()
+        }
         return c
     }
 

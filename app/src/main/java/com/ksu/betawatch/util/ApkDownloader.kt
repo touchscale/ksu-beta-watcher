@@ -28,11 +28,9 @@ object ApkDownloader {
         }
         Thread {
             // 星河岛可用时只用星河岛展示，避免同时触发系统流体云
-            var systemLive = !(AstraIslandReporter.isHostInstalled(context) &&
-                AstraIslandReporter.ensureReady(context, 2000))
+            var systemLive = !AstraIslandReporter.begin(context, build.versionLabel, -1)
             Notifications.notifyDownloadStart(context, build.versionLabel, systemLive)
             DownloadService.start(context, build.versionLabel, systemLive)
-            AstraIslandReporter.update(context, build.versionLabel, -1)
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
                 // 清理上次下载残留的临时 APK（公共 Download 里那份不动）
@@ -50,13 +48,13 @@ object ApkDownloader {
                     if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
                         lastPct = pct
                         lastEmit = now
-                        if (systemLive && AstraIslandReporter.isActive()) systemLive = false
+                        val islandOk = AstraIslandReporter.update(context, build.versionLabel, pct)
+                        systemLive = !islandOk
                         if (systemLive) {
                             Notifications.notifyDownloadProgress(context, build.versionLabel, pct, true)
                         } else {
                             Notifications.notifyDownloadSuppressed(context, build.versionLabel)
                         }
-                        AstraIslandReporter.update(context, build.versionLabel, pct)
                         onProgress?.invoke(pct)
                     }
                 }
@@ -80,13 +78,13 @@ object ApkDownloader {
 
                 // 用临时 APK 安装（可靠）。注意：安装器是异步读取的，绝不能在这里立即删除临时文件，
                 // 否则安装器打开时文件已被删，会报“没有文件/读取不到”。
-                if (systemLive && AstraIslandReporter.isActive()) systemLive = false
+                val islandOk100 = AstraIslandReporter.update(context, build.versionLabel, 100)
+                systemLive = !islandOk100
                 if (systemLive) {
                     Notifications.notifyDownloadProgress(context, build.versionLabel, 100, true)
                 } else {
                     Notifications.notifyDownloadSuppressed(context, build.versionLabel)
                 }
-                AstraIslandReporter.update(context, build.versionLabel, 100)
                 onProgress?.invoke(100)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, build.versionLabel)
@@ -119,11 +117,9 @@ object ApkDownloader {
             return
         }
         Thread {
-            var systemLive = !(AstraIslandReporter.isHostInstalled(context) &&
-                AstraIslandReporter.ensureReady(context, 2000))
+            var systemLive = !AstraIslandReporter.begin(context, "v$version", -1)
             Notifications.notifyDownloadStart(context, "v$version", systemLive)
             DownloadService.start(context, "v$version", systemLive)
-            AstraIslandReporter.update(context, "v$version", -1)
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
                 dir.listFiles()?.forEach { f ->
@@ -163,13 +159,13 @@ object ApkDownloader {
                                 if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
                                     lastPct = pct
                                     lastEmit = now
-                                    if (systemLive && AstraIslandReporter.isActive()) systemLive = false
+                                    val islandOk = AstraIslandReporter.update(context, "v$version", pct)
+                                    systemLive = !islandOk
                                     if (systemLive) {
                                         Notifications.notifyDownloadProgress(context, "v$version", pct, true)
                                     } else {
                                         Notifications.notifyDownloadSuppressed(context, "v$version")
                                     }
-                                    AstraIslandReporter.update(context, "v$version", pct)
                                     onProgress?.invoke(pct)
                                 }
                             }
@@ -185,13 +181,13 @@ object ApkDownloader {
                     run(false)   // 代理不可用时回退直连
                 }
                 com.ksu.betawatch.data.Prefs(context).setPendingSelfTemp(apk.absolutePath)
-                if (systemLive && AstraIslandReporter.isActive()) systemLive = false
+                val islandOk100 = AstraIslandReporter.update(context, "v$version", 100)
+                systemLive = !islandOk100
                 if (systemLive) {
                     Notifications.notifyDownloadProgress(context, "v$version", 100, true)
                 } else {
                     Notifications.notifyDownloadSuppressed(context, "v$version")
                 }
-                AstraIslandReporter.update(context, "v$version", 100)
                 onProgress?.invoke(100)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, "v$version")
