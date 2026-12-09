@@ -1,6 +1,7 @@
 package com.ksu.betawatch.util
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -81,9 +82,42 @@ object Notifications {
         }
     }
 
+    /** 下载进度通知：Android 16+ 使用带进度点的实时进度样式，可被流体云/超级岛等展示。 */
+    fun buildDownloadProgress(context: Context, label: String, percent: Int): Notification {
+        ensureChannels(context)
+        val pct = percent.coerceIn(0, 100)
+        val builder = Notification.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("正在下载 $label")
+            .setContentText(if (percent < 0) "下载中…" else "$pct%")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+        if (AndroidBuild.VERSION.SDK_INT >= 36) {
+            val style = Notification.ProgressStyle()
+                .setProgress(if (percent < 0) 0 else pct)
+                .setProgressPoints(
+                    listOf(
+                        Notification.ProgressStyle.Point(0),
+                        Notification.ProgressStyle.Point(100)
+                    )
+                )
+            builder.setStyle(style)
+            builder.setRequestPromotedOngoing(percent >= 0)
+        }
+        return builder.build()
+    }
+
     fun notifyDownloadProgress(context: Context, label: String, percent: Int) {
         ensureChannels(context)
         if (!canPost(context)) return
+        if (AndroidBuild.VERSION.SDK_INT >= 36) {
+            try {
+                NotificationManagerCompat.from(context)
+                    .notify(1001, buildDownloadProgress(context, label, percent))
+            } catch (_: Exception) {
+            }
+            return
+        }
         val pct = percent.coerceIn(0, 100)
         val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
             .setSmallIcon(R.drawable.ic_launcher)

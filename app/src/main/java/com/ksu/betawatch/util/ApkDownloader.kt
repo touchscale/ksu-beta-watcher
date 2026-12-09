@@ -27,6 +27,7 @@ object ApkDownloader {
             return
         }
         Notifications.notifyDownloadStart(context, build.versionLabel)
+        DownloadService.start(context, build.versionLabel)
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
@@ -78,6 +79,8 @@ object ApkDownloader {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
                 Notifications.notifyError(context, msg)
                 onFinished?.invoke(false, msg)
+            } finally {
+                DownloadService.stop(context)
             }
         }.start()
     }
@@ -98,6 +101,7 @@ object ApkDownloader {
             return
         }
         Notifications.notifyDownloadStart(context, "v$version")
+        DownloadService.start(context, "v$version")
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
@@ -163,6 +167,8 @@ object ApkDownloader {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
                 Notifications.notifyError(context, msg)
                 onFinished?.invoke(false, msg)
+            } finally {
+                DownloadService.stop(context)
             }
         }.start()
     }
