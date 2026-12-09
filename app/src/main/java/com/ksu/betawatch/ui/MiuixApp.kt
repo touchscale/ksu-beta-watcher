@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -133,10 +135,18 @@ fun KsuApp(
                             selectedIndex = tab,
                             onSelect = { onTab(it) },
                             backdrop = backdrop,
-                            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp)
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                                .widthIn(max = 400.dp)
                         )
                     } else {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        ) {
                             NavigationBar(modifier = Modifier.fillMaxWidth()) {
                                 NavigationBarItem(
                                     selected = tab == 0,
@@ -191,6 +201,7 @@ private fun HomeScreen(
     onCopy: (Build) -> Unit,
     onOpen: (Build) -> Unit
 ) {
+    val compact = LocalConfiguration.current.screenWidthDp < 400
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -210,9 +221,20 @@ private fun HomeScreen(
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,
-                    maxLines = 1,
-                    softWrap = false
+                    maxLines = 2
                 )
+            }
+        }
+        if (installedSha == null) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "未检测到 KernelSU：仍可下载内测包安装；安装后本页会自动显示已装版本与「当前」标记。",
+                        modifier = Modifier.padding(16.dp),
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary
+                    )
+                }
             }
         }
         items(builds) { b ->
@@ -266,10 +288,24 @@ private fun BuildCard(
                 TextButton(
                     text = if (isCurrent) "重装" else "下载",
                     onClick = { onDownload(b) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                    insideMargin = PaddingValues(horizontal = 4.dp)
                 )
-                TextButton("复制", onClick = { onCopy(b) }, modifier = Modifier.weight(1f))
-                TextButton("打开原文", onClick = { onOpen(b) }, modifier = Modifier.weight(1f))
+                TextButton(
+                    text = "复制",
+                    onClick = { onCopy(b) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                    insideMargin = PaddingValues(horizontal = 4.dp)
+                )
+                TextButton(
+                    text = "原文",
+                    onClick = { onOpen(b) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                    insideMargin = PaddingValues(horizontal = 4.dp)
+                )
             }
         }
     }
