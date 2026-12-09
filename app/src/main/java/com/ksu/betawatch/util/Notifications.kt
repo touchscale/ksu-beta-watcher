@@ -67,7 +67,12 @@ object Notifications {
         }
     }
 
-    fun notifyDownloadStart(context: Context, label: String) {
+    fun notifyDownloadStart(context: Context, label: String, systemLive: Boolean = true) {
+        notifyDownloadProgress(context, label, -1, systemLive)
+    }
+
+    @Suppress("unused")
+    private fun notifyDownloadStartLegacy(context: Context, label: String) {
         ensureChannels(context)
         if (!canPost(context)) return
         val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
@@ -83,7 +88,12 @@ object Notifications {
     }
 
     /** 下载进度通知：Android 16+ 使用带进度点的实时进度样式，可被流体云/超级岛等展示。 */
-    fun buildDownloadProgress(context: Context, label: String, percent: Int): Notification {
+    fun buildDownloadProgress(
+        context: Context,
+        label: String,
+        percent: Int,
+        systemLive: Boolean = true
+    ): Notification {
         ensureChannels(context)
         val pct = percent.coerceIn(0, 100)
         val builder = Notification.Builder(context, CHANNEL_DOWNLOAD)
@@ -92,7 +102,7 @@ object Notifications {
             .setContentText(if (percent < 0) "下载中…" else "$pct%")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-        if (AndroidBuild.VERSION.SDK_INT >= 36) {
+        if (systemLive && AndroidBuild.VERSION.SDK_INT >= 36) {
             val style = Notification.ProgressStyle()
                 .setProgress(if (percent < 0) 0 else pct)
                 .setProgressPoints(
@@ -107,13 +117,18 @@ object Notifications {
         return builder.build()
     }
 
-    fun notifyDownloadProgress(context: Context, label: String, percent: Int) {
+    fun notifyDownloadProgress(
+        context: Context,
+        label: String,
+        percent: Int,
+        systemLive: Boolean = true
+    ) {
         ensureChannels(context)
         if (!canPost(context)) return
-        if (AndroidBuild.VERSION.SDK_INT >= 36) {
+        if (systemLive && AndroidBuild.VERSION.SDK_INT >= 36) {
             try {
                 NotificationManagerCompat.from(context)
-                    .notify(1001, buildDownloadProgress(context, label, percent))
+                    .notify(1001, buildDownloadProgress(context, label, percent, true))
             } catch (_: Exception) {
             }
             return

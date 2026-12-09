@@ -27,6 +27,26 @@ object AstraIslandReporter {
     @Volatile
     private var lastPercent: Int = -1
 
+    /** 连接星河岛并在限定时间内等待就绪；返回是否可用。应在后台线程调用。 */
+    fun ensureReady(context: Context, timeoutMs: Long): Boolean {
+        val c = try {
+            ensureClient(context)
+        } catch (_: Throwable) {
+            return false
+        } ?: return false
+        if (c.isReady) return true
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (c.isReady) return true
+            try {
+                Thread.sleep(50)
+            } catch (_: InterruptedException) {
+                break
+            }
+        }
+        return c.isReady
+    }
+
     fun update(context: Context, label: String, percent: Int) {
         lastLabel = label
         lastPercent = percent
