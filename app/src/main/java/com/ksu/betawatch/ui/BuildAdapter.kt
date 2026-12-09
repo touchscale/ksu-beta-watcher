@@ -14,7 +14,8 @@ import java.util.Locale
 
 class BuildAdapter(
     private val onDownload: (Build) -> Unit,
-    private val onOpen: (Build) -> Unit
+    private val onOpen: (Build) -> Unit,
+    private val onShowChangelog: (Build) -> Unit
 ) : RecyclerView.Adapter<BuildAdapter.VH>() {
 
     private val items = ArrayList<Build>()
@@ -71,6 +72,7 @@ class BuildAdapter(
             }
             downloadBtn.setOnClickListener { onDownload(b) }
             openBtn.setOnClickListener { onOpen(b) }
+            itemView.setOnClickListener { onShowChangelog(b) }
         }
     }
 

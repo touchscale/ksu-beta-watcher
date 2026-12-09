@@ -6,7 +6,8 @@ package com.ksu.betawatch.model
 data class Build(
     val runId: Long,
     val runNumber: Long,      // #ci_ 编号
-    val sha: String,          // 短提交哈希
+    val sha: String,          // 短提交哈希（展示用）
+    val shaFull: String,      // 完整提交哈希（compare 用）
     val title: String,        // 提交信息（首行）
     val status: String,       // queued / in_progress / completed
     val conclusion: String?,  // success / failure / ...

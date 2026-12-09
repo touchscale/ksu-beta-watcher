@@ -24,6 +24,11 @@ object GitHubApi {
     private const val API = "https://api.github.com"
     private const val UA = "KSUBetaWatcher/1.0"
 
+    /** 一条提交（用于更新日志）。 */
+    data class CommitEntry(val subject: String, val author: String) {
+        val text: String get() = if (author.isNotBlank()) "$subject by $author" else subject
+    }
+
     fun fetchRuns(token: String?, limit: Int = 15): List<Build> {
         val url = "$API/repos/$OWNER/$REPO/actions/workflows/$WORKFLOW/runs?branch=$BRANCH&per_page=$limit"
         val body = httpGet(url, token)
@@ -31,10 +36,12 @@ object GitHubApi {
         val out = ArrayList<Build>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
+            val headSha = o.optString("head_sha", "")
             out += Build(
                 runId = o.getLong("id"),
                 runNumber = o.optLong("run_number", 0),
-                sha = o.optString("head_sha", "").take(10),
+                sha = headSha.take(10),
+                shaFull = headSha,
                 title = firstLine(o.optString("display_title", o.optString("name", ""))),
                 status = o.optString("status", ""),
                 conclusion = if (o.isNull("conclusion")) null else o.optString("conclusion"),
@@ -43,6 +50,28 @@ object GitHubApi {
             )
         }
         out.sortByDescending { it.runId }
+        return out
+    }
+
+    /**
+     * 拉取某次构建相对上一次构建之间的提交列表（与 Telegram CI 机器人格式一致：
+     * "subject by 作者"）。
+     */
+    fun fetchChangelog(baseSha: String, headSha: String, token: String?): List<CommitEntry> {
+        if (baseSha.isBlank() || headSha.isBlank() || baseSha == headSha) return emptyList()
+        val url = "$API/repos/$OWNER/$REPO/compare/${baseSha}...${headSha}"
+        val body = httpGet(url, token)
+        val arr = JSONObject(body).getJSONArray("commits")
+        val out = ArrayList<CommitEntry>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val msg = o.getJSONObject("commit").getString("message")
+            val subject = msg.lineSequence().firstOrNull()?.trim().orEmpty()
+            if (subject.isEmpty()) continue
+            val author = o.optJSONObject("author")?.optString("login").orEmpty()
+                .ifBlank { o.getJSONObject("commit").optJSONObject("author")?.optString("name").orEmpty() }
+            out.add(CommitEntry(subject, author))
+        }
         return out
     }
 

@@ -33,6 +33,7 @@ class Prefs(context: Context) {
                     put("runId", b.runId)
                     put("runNumber", b.runNumber)
                     put("sha", b.sha)
+                    put("shaFull", b.shaFull)
                     put("title", b.title)
                     put("status", b.status)
                     put("conclusion", b.conclusion ?: JSONObject.NULL)
@@ -55,6 +56,7 @@ class Prefs(context: Context) {
                     runId = o.getLong("runId"),
                     runNumber = o.getLong("runNumber"),
                     sha = o.getString("sha"),
+                    shaFull = o.optString("shaFull", o.getString("sha")),
                     title = o.getString("title"),
                     status = o.getString("status"),
                     conclusion = if (o.isNull("conclusion")) null else o.getString("conclusion"),

@@ -22,12 +22,14 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
+import com.ksu.betawatch.data.GitHubApi
 import com.ksu.betawatch.data.Prefs
 import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.Notifications
+import com.ksu.betawatch.util.Translator
 import com.ksu.betawatch.worker.CheckWorker
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var infoView: TextView
+    private var currentBuilds: List<Build> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +73,8 @@ class MainActivity : AppCompatActivity() {
                 val token = repo.getToken()
                 if (token.isBlank()) showTokenDialog(true) else ApkDownloader.handle(this, b, token)
             },
-            onOpen = { b -> openUrl(b.runUrl) }
+            onOpen = { b -> openUrl(b.runUrl) },
+            onShowChangelog = { b -> showChangelogDialog(b) }
         )
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
@@ -105,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render(list: List<Build>) {
+        currentBuilds = list
         val inst = InstalledKsu.read(this)
         adapter.installedSha = inst.sha
         adapter.latestRunId = list.maxOfOrNull { it.runId } ?: 0L
@@ -133,6 +138,59 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "无法打开链接", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    // ---------- KSU 构建更新日志（与 Telegram 一致） ----------
+
+    private fun showChangelogDialog(build: Build) {
+        val prev = currentBuilds.filter { it.runId < build.runId }.maxByOrNull { it.runId }
+        if (prev == null) {
+            Toast.makeText(this, "这是已知最早的构建，没有对比基线", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "正在获取更新日志…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val commits = GitHubApi.fetchChangelog(prev.shaFull, build.shaFull, repo.getToken().ifBlank { null })
+                val entries = commits.map { c ->
+                    val zhSubject = Translator.enToZh(c.subject)
+                    val zh = if (zhSubject != null) {
+                        if (c.author.isNotBlank()) "$zhSubject by ${c.author}" else zhSubject
+                    } else c.text
+                    c.text to zh
+                }
+                runOnUiThread { renderChangelog(build, entries) }
+            } catch (e: Exception) {
+                val msg = e.message ?: "未知错误"
+                runOnUiThread { Toast.makeText(this@MainActivity, "获取失败：$msg", Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
+    private fun renderChangelog(build: Build, entries: List<Pair<String, String>>) {
+        val sb = StringBuilder()
+        sb.append("${build.versionLabel}  ${build.sha}\n\n")
+        if (entries.isEmpty()) {
+            sb.append("（无提交记录，或与上一版相同）")
+        } else {
+            sb.append("【中文更新日志】\n")
+            entries.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.second}\n") }
+            sb.append("\n【English Changelog】\n")
+            entries.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.first}\n") }
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val tv = TextView(this).apply {
+            text = sb.toString()
+            setPadding(pad, pad / 2, pad, 0)
+            setTextIsSelectable(true)
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        AlertDialog.Builder(this)
+            .setTitle("${build.versionLabel} 更新日志")
+            .setView(scroll)
+            .setPositiveButton("打开构建页") { _, _ -> openUrl(build.runUrl) }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     // ---------- 应用自身更新检查 ----------
