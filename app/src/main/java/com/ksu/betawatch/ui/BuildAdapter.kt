@@ -7,6 +7,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.ksu.betawatch.R
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.model.CommitEntry
 import com.ksu.betawatch.util.InstalledKsu
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -14,8 +15,7 @@ import java.util.Locale
 
 class BuildAdapter(
     private val onDownload: (Build) -> Unit,
-    private val onOpen: (Build) -> Unit,
-    private val onShowChangelog: (Build) -> Unit
+    private val onOpen: (Build) -> Unit
 ) : RecyclerView.Adapter<BuildAdapter.VH>() {
 
     private val items = ArrayList<Build>()
@@ -40,7 +40,8 @@ class BuildAdapter(
     inner class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val versionTv: TextView = itemView.findViewById(R.id.tv_version)
         private val dateTv: TextView = itemView.findViewById(R.id.tv_date)
-        private val titleTv: TextView = itemView.findViewById(R.id.tv_title)
+        private val metaTv: TextView = itemView.findViewById(R.id.tv_meta)
+        private val changelogTv: TextView = itemView.findViewById(R.id.tv_changelog)
         private val downloadBtn: TextView = itemView.findViewById(R.id.btn_download)
         private val openBtn: TextView = itemView.findViewById(R.id.btn_open)
 
@@ -55,25 +56,25 @@ class BuildAdapter(
             }
             versionTv.text = b.versionLabel + tag
             dateTv.text = formatDate(b.createdAt)
+            metaTv.text = "Manager · Branch: main · ${b.sha}"
+            changelogTv.text = formatChangelog(b.changelog)
 
-            val statusSuffix = when {
-                !b.isDone -> "  ·  构建中…"
-                b.isSuccess -> ""
-                else -> "  ·  ${b.conclusion ?: "失败"}"
-            }
-            titleTv.text = "${b.sha}  ·  ${b.title}$statusSuffix"
-
-            downloadBtn.isEnabled = b.isDone && b.isSuccess
-            downloadBtn.text = when {
-                !b.isDone -> "构建中"
-                !b.isSuccess -> "无产物"
-                isCurrent -> "重装"
-                else -> "下载"
-            }
+            downloadBtn.isEnabled = b.isSuccess
+            downloadBtn.text = if (isCurrent) "重装" else "下载"
             downloadBtn.setOnClickListener { onDownload(b) }
             openBtn.setOnClickListener { onOpen(b) }
-            itemView.setOnClickListener { onShowChangelog(b) }
         }
+    }
+
+    /** 中文在上、英文在下、12345 编号。 */
+    private fun formatChangelog(list: List<CommitEntry>): String {
+        if (list.isEmpty()) return "（无更新日志）"
+        val sb = StringBuilder()
+        sb.append("【中文】\n")
+        list.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.zh}\n") }
+        sb.append("\n【English】\n")
+        list.forEachIndexed { i, e -> sb.append("${i + 1}. ${e.en}\n") }
+        return sb.toString().trimEnd()
     }
 
     private fun formatDate(ts: Long): String {

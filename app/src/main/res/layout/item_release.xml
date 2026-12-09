@@ -38,14 +38,23 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/tv_title"
+            android:id="@+id/tv_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:maxLines="3"
+            android:layout_marginTop="2dp"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="14sp" />
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_changelog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/changelog_bg"
+            android:lineSpacingExtra="3dp"
+            android:padding="12dp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp" />
 
         <LinearLayout
             android:layout_width="match_parent"

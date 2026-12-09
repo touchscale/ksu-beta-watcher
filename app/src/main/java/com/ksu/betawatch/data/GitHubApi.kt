@@ -24,10 +24,8 @@ object GitHubApi {
     private const val API = "https://api.github.com"
     private const val UA = "KSUBetaWatcher/1.0"
 
-    /** 一条提交（用于更新日志）。 */
-    data class CommitEntry(val subject: String, val author: String) {
-        val text: String get() = if (author.isNotBlank()) "$subject by $author" else subject
-    }
+    /** 一条提交（用于更新日志原始数据）。 */
+    data class RawCommit(val subject: String, val author: String)
 
     fun fetchRuns(token: String?, limit: Int = 15): List<Build> {
         val url = "$API/repos/$OWNER/$REPO/actions/workflows/$WORKFLOW/runs?branch=$BRANCH&per_page=$limit"
@@ -57,12 +55,12 @@ object GitHubApi {
      * 拉取某次构建相对上一次构建之间的提交列表（与 Telegram CI 机器人格式一致：
      * "subject by 作者"）。
      */
-    fun fetchChangelog(baseSha: String, headSha: String, token: String?): List<CommitEntry> {
+    fun fetchChangelog(baseSha: String, headSha: String, token: String?): List<RawCommit> {
         if (baseSha.isBlank() || headSha.isBlank() || baseSha == headSha) return emptyList()
         val url = "$API/repos/$OWNER/$REPO/compare/${baseSha}...${headSha}"
         val body = httpGet(url, token)
         val arr = JSONObject(body).getJSONArray("commits")
-        val out = ArrayList<CommitEntry>()
+        val out = ArrayList<RawCommit>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val msg = o.getJSONObject("commit").getString("message")
@@ -70,7 +68,7 @@ object GitHubApi {
             if (subject.isEmpty()) continue
             val author = o.optJSONObject("author")?.optString("login").orEmpty()
                 .ifBlank { o.getJSONObject("commit").optJSONObject("author")?.optString("name").orEmpty() }
-            out.add(CommitEntry(subject, author))
+            out.add(RawCommit(subject, author))
         }
         return out
     }

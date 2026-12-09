@@ -2,12 +2,14 @@ package com.ksu.betawatch.data
 
 import android.content.Context
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.model.CommitEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
 class Prefs(context: Context) {
 
     private val sp = context.getSharedPreferences("ksu_beta_watch", Context.MODE_PRIVATE)
+    private var transCache: MutableMap<String, String>? = null
 
     fun getToken(): String = sp.getString("github_token", "") ?: ""
 
@@ -25,9 +27,47 @@ class Prefs(context: Context) {
 
     fun setLastShownUpdateVersion(v: String) = sp.edit().putString("last_shown_update_version", v).apply()
 
+    // ---------- 翻译缓存 ----------
+
+    private fun transMap(): MutableMap<String, String> {
+        transCache?.let { return it }
+        val m = HashMap<String, String>()
+        try {
+            val raw = sp.getString("translations", null)
+            if (raw != null) {
+                val o = JSONObject(raw)
+                o.keys().forEach { k -> m[k] = o.getString(k) }
+            }
+        } catch (e: Exception) {
+        }
+        transCache = m
+        return m
+    }
+
+    fun getTranslation(key: String): String? = transMap()[key]
+
+    fun putTranslation(key: String, zh: String) {
+        val m = transMap()
+        m[key] = zh
+        // 简单上限，避免无限增长
+        if (m.size > 800) {
+            val it = m.keys.iterator()
+            repeat(200) { if (it.hasNext()) { it.next(); it.remove() } }
+        }
+        val o = JSONObject()
+        for ((k, v) in m) o.put(k, v)
+        sp.edit().putString("translations", o.toString()).apply()
+    }
+
+    // ---------- 构建列表缓存 ----------
+
     fun saveBuilds(list: List<Build>) {
         val arr = JSONArray()
         for (b in list) {
+            val cl = JSONArray()
+            for (e in b.changelog) {
+                cl.put(JSONObject().put("en", e.en).put("zh", e.zh))
+            }
             arr.put(
                 JSONObject().apply {
                     put("runId", b.runId)
@@ -39,6 +79,7 @@ class Prefs(context: Context) {
                     put("conclusion", b.conclusion ?: JSONObject.NULL)
                     put("createdAt", b.createdAt)
                     put("runUrl", b.runUrl)
+                    put("changelog", cl)
                 }
             )
         }
@@ -52,6 +93,14 @@ class Prefs(context: Context) {
             val out = ArrayList<Build>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                val cl = ArrayList<CommitEntry>()
+                val clArr = o.optJSONArray("changelog")
+                if (clArr != null) {
+                    for (j in 0 until clArr.length()) {
+                        val e = clArr.getJSONObject(j)
+                        cl.add(CommitEntry(e.optString("en"), e.optString("zh")))
+                    }
+                }
                 out += Build(
                     runId = o.getLong("runId"),
                     runNumber = o.getLong("runNumber"),
@@ -61,7 +110,8 @@ class Prefs(context: Context) {
                     status = o.getString("status"),
                     conclusion = if (o.isNull("conclusion")) null else o.getString("conclusion"),
                     createdAt = o.getLong("createdAt"),
-                    runUrl = o.getString("runUrl")
+                    runUrl = o.getString("runUrl"),
+                    changelog = cl
                 )
             }
             out

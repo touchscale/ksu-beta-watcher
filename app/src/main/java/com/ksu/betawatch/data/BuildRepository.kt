@@ -2,10 +2,12 @@ package com.ksu.betawatch.data
 
 import android.content.Context
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.model.CommitEntry
 import com.ksu.betawatch.util.Notifications
+import com.ksu.betawatch.util.Translator
 
 /**
- * 负责：拉取 GitHub CI 构建 -> 缓存 -> 发现新构建 -> 发通知。
+ * 负责：拉取 GitHub CI 构建 -> 过滤失败 -> 计算每版更新日志(带翻译缓存) -> 缓存 -> 新构建通知。
  */
 class BuildRepository(private val context: Context) {
 
@@ -27,15 +29,45 @@ class BuildRepository(private val context: Context) {
     fun refresh(): Result {
         return try {
             val token = prefs.getToken().ifBlank { null }
-            val builds = GitHubApi.fetchRuns(token)
-            android.util.Log.i("KSUBeta", "fetched ${builds.size} builds")
-            prefs.saveBuilds(builds)
+            val all = GitHubApi.fetchRuns(token, 40)
+            val cached = prefs.loadBuilds().associateBy { it.runId }
+            val displayed = ArrayList<Build>()
+            for (i in all.indices) {
+                val b = all[i]
+                if (!b.isSuccess) continue          // 无产物 / 失败的构建不显示
+                if (displayed.size >= 15) break
+                val prev = all.getOrNull(i + 1)
+                val cachedCl = cached[b.runId]?.changelog.orEmpty()
+                val changelog = when {
+                    cachedCl.isNotEmpty() -> cachedCl
+                    prev != null && prev.shaFull.isNotBlank() && prev.shaFull != b.shaFull ->
+                        buildChangelog(prev.shaFull, b.shaFull, token)
+                    else -> emptyList()
+                }
+                displayed.add(b.copy(changelog = changelog))
+            }
+            prefs.saveBuilds(displayed)
             prefs.setLastCheck(System.currentTimeMillis())
-            checkAndNotify(builds)
-            Result.Success(builds)
+            checkAndNotify(displayed)
+            Result.Success(displayed)
         } catch (e: Exception) {
-            android.util.Log.e("KSUBeta", "refresh failed", e)
             Result.Error(e.message ?: "网络错误")
+        }
+    }
+
+    private fun buildChangelog(baseSha: String, headSha: String, token: String?): List<CommitEntry> {
+        val raw = try {
+            GitHubApi.fetchChangelog(baseSha, headSha, token)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return raw.map { c ->
+            val en = if (c.author.isNotBlank()) "${c.subject} by ${c.author}" else c.subject
+            val zhSubject = prefs.getTranslation(c.subject)
+                ?: Translator.enToZh(c.subject)?.also { prefs.putTranslation(c.subject, it) }
+                ?: c.subject
+            val zh = if (c.author.isNotBlank()) "$zhSubject by ${c.author}" else zhSubject
+            CommitEntry(en, zh)
         }
     }
 
