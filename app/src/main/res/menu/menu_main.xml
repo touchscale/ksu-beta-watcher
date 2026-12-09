@@ -14,6 +14,10 @@
         android:title="下载设置"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_build_limit"
+        android:title="拉取条数"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_token"
         android:title="设置 GitHub Token"
         app:showAsAction="never" />

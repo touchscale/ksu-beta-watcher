@@ -51,13 +51,16 @@ class BuildRepository(private val context: Context) {
     fun refresh(): Result {
         return try {
             val token = prefs.getToken().ifBlank { null }
-            val all = GitHubApi.fetchRuns(token, 40)
+            val limit = prefs.getBuildLimit()
+            // 多取一些，过滤掉失败构建后仍能满足显示条数；GitHub 单页最多 100 条
+            val fetchCount = (limit * 2).coerceIn(40, 100)
+            val all = GitHubApi.fetchRuns(token, fetchCount)
             val cached = prefs.loadBuilds().associateBy { it.runId }
             val displayed = ArrayList<Build>()
             for (i in all.indices) {
                 val b = all[i]
                 if (!b.isSuccess) continue          // 无产物 / 失败的构建不显示
-                if (displayed.size >= 15) break
+                if (displayed.size >= limit) break
                 val prev = all.getOrNull(i + 1)
                 val cachedCl = cached[b.runId]?.changelog.orEmpty()
                 val cachedValid = cachedCl.isNotEmpty() && cachedCl.any { it.subject.isNotBlank() }
@@ -82,7 +85,7 @@ class BuildRepository(private val context: Context) {
     /** 为每个构建补上「管理器版本」括号里的编号（如 32761-6），按提交哈希缓存，缺的才联网取。 */
     private fun withVersionTags(list: List<Build>, token: String?): List<Build> {
         if (list.isEmpty()) return list
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
         return try {
             val futures = list.map { b ->
                 pool.submit(java.util.concurrent.Callable {

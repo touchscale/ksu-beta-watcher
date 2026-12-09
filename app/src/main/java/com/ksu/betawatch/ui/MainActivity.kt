@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build as AndroidBuild
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
@@ -57,6 +58,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_refresh -> { refresh(); true }
                 R.id.action_check_update -> { doCheckUpdate(manual = true); true }
                 R.id.action_download_settings -> { showDownloadSettingsDialog(); true }
+                R.id.action_build_limit -> { showBuildLimitDialog(); true }
                 R.id.action_token -> { showTokenChoiceDialog(); true }
                 else -> false
             }
@@ -110,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         val inst = InstalledKsu.read(this)
         adapter.installedSha = inst.sha
         adapter.latestRunId = list.maxOfOrNull { it.runId } ?: 0L
-        adapter.submit(list.take(15))
+        adapter.submit(list.take(prefs.getBuildLimit()))
         val empty = list.isEmpty()
         emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         recycler.visibility = if (empty) View.GONE else View.VISIBLE
@@ -298,6 +300,48 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("取消", null)
             .show()
+    }
+
+    /** 拉取条数设置：1~100 的整数，保存前校验。 */
+    private fun showBuildLimitDialog() {
+        val p = Prefs(this)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val input = EditText(this).apply {
+            setText(p.getBuildLimit().toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "1-100"
+            setSelectAllOnFocus(true)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(TextView(this@MainActivity).apply { text = "首页最多显示多少条内测构建（1~100，默认 15）" })
+            addView(input)
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("拉取条数")
+            .setView(wrap)
+            .setPositiveButton("保存", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val raw = input.text.toString().trim()
+                val n = raw.toIntOrNull()
+                when {
+                    raw.isEmpty() -> input.error = "请输入 1~100 的整数"
+                    n == null -> input.error = "只能输入整数"
+                    n < 1 || n > 100 -> input.error = "取值范围 1~100"
+                    else -> {
+                        p.setBuildLimit(n)
+                        dlg.dismiss()
+                        Toast.makeText(this, "已保存：$n 条", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    }
+                }
+            }
+        }
+        dlg.show()
     }
 
     private fun requestNotifyPermissionIfNeeded() {

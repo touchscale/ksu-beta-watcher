@@ -69,6 +69,8 @@ class Prefs(context: Context) {
         private const val KEY_TOKEN_MODE = "token_mode"
         const val MODE_INTERNAL = "internal"
         const val MODE_CUSTOM = "custom"
+        const val DEFAULT_BUILD_LIMIT = 15
+        const val MAX_BUILD_LIMIT = 100
     }
 
     fun getLastNotifiedRunId(): Long = sp.getLong("last_notified_run_id", 0L)
@@ -78,6 +80,14 @@ class Prefs(context: Context) {
     fun getLastCheck(): Long = sp.getLong("last_check", 0L)
 
     fun setLastCheck(v: Long) = sp.edit().putLong("last_check", v).apply()
+
+    // ---------- 拉取条数 ----------
+
+    /** 首页最多显示多少条构建，默认 15，范围 1~100。 */
+    fun getBuildLimit(): Int = sp.getInt("build_limit", DEFAULT_BUILD_LIMIT).coerceIn(1, MAX_BUILD_LIMIT)
+
+    fun setBuildLimit(v: Int) =
+        sp.edit().putInt("build_limit", v.coerceIn(1, MAX_BUILD_LIMIT)).apply()
 
     // ---------- 构建版本号缓存（按提交哈希，值形如 "2761|3.3.1-32761"） ----------
 
