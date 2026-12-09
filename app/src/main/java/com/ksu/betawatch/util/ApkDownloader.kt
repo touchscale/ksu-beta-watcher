@@ -36,9 +36,10 @@ object ApkDownloader {
                 }
                 val artifact = GitHubApi.findManagerArtifact(build.runId, token)
                     ?: throw Exception("该构建没有可下载的 manager 产物（可能已过期）")
+                val prefs = com.ksu.betawatch.data.Prefs(context)
                 var lastPct = -2
                 var lastEmit = 0L
-                val apk = GitHubApi.downloadApk(artifact.first, token, dir) { read, total ->
+                val progress = { read: Long, total: Long ->
                     val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
@@ -48,9 +49,16 @@ object ApkDownloader {
                         onProgress?.invoke(pct)
                     }
                 }
+                val useProxy = prefs.getUseProxy()
+                val apk = try {
+                    GitHubApi.downloadApk(artifact.first, token, dir, useProxy, progress)
+                } catch (e: Exception) {
+                    if (!useProxy) throw e
+                    // 代理不可用时自动回退直连
+                    GitHubApi.downloadApk(artifact.first, token, dir, false, progress)
+                }
 
                 // 另存一份到公共 Download/<子目录>/
-                val prefs = com.ksu.betawatch.data.Prefs(context)
                 prefs.setPendingKsuTemp(apk.absolutePath)
                 val subdir = prefs.getDownloadSubdir()
                 val fileName = build.versionTag?.takeIf { it.isNotBlank() }
@@ -78,6 +86,7 @@ object ApkDownloader {
     fun downloadSelfUpdateAndInstall(
         context: Context,
         assetId: Long,
+        apkUrl: String?,
         version: String,
         token: String,
         onProgress: ((Int) -> Unit)? = null,
@@ -96,38 +105,53 @@ object ApkDownloader {
                     if (f.name.startsWith("KSUBetaWatcher-") && f.name.endsWith(".apk")) f.delete()
                 }
                 val apk = File(dir, "KSUBetaWatcher-v$version.apk")
-                val url = "https://api.github.com/repos/touchscale/ksu-beta-watcher/releases/assets/$assetId"
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    setRequestProperty("User-Agent", "KSUBetaWatcher")
-                    setRequestProperty("Accept", "application/octet-stream")
-                    setRequestProperty("Authorization", "Bearer $token")
-                    instanceFollowRedirects = true
-                    connectTimeout = 30000
-                    readTimeout = 180000
-                }
-                if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
+                val originalUrl =
+                    "https://api.github.com/repos/touchscale/ksu-beta-watcher/releases/assets/$assetId"
                 var lastPct = -2
                 var lastEmit = 0L
-                conn.inputStream.use { input ->
-                    apk.outputStream().use { out ->
-                        val total = conn.contentLengthLong
-                        val buf = ByteArray(64 * 1024)
-                        var read = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            read += n
-                            val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
-                                lastPct = pct
-                                lastEmit = now
-                                Notifications.notifyDownloadProgress(context, "v$version", pct)
-                                onProgress?.invoke(pct)
+                fun run(withProxy: Boolean) {
+                    // 开启代理且知道 release 直链时，用公开直链走代理（不向代理暴露 token）
+                    val publicUrl = apkUrl?.takeIf { withProxy }
+                    val url = if (publicUrl != null) DownloadProxy.wrap(publicUrl, true)
+                    else DownloadProxy.wrap(originalUrl, withProxy)
+                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                        setRequestProperty("User-Agent", "KSUBetaWatcher")
+                        setRequestProperty("Accept", "application/octet-stream")
+                        if (publicUrl == null) setRequestProperty("Authorization", "Bearer $token")
+                        instanceFollowRedirects = true
+                        connectTimeout = 30000
+                        readTimeout = 180000
+                    }
+                    if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
+                    conn.inputStream.use { input ->
+                        apk.outputStream().use { out ->
+                            val total = conn.contentLengthLong
+                            val buf = ByteArray(64 * 1024)
+                            var read = 0L
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                read += n
+                                val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
+                                    lastPct = pct
+                                    lastEmit = now
+                                    Notifications.notifyDownloadProgress(context, "v$version", pct)
+                                    onProgress?.invoke(pct)
+                                }
                             }
                         }
                     }
+                }
+                val useProxy = com.ksu.betawatch.data.Prefs(context).getUseProxy()
+                try {
+                    run(useProxy)
+                } catch (e: Exception) {
+                    if (!useProxy) throw e
+                    lastPct = -2
+                    run(false)   // 代理不可用时回退直连
                 }
                 com.ksu.betawatch.data.Prefs(context).setPendingSelfTemp(apk.absolutePath)
                 Notifications.notifyDownloadProgress(context, "v$version", 100)

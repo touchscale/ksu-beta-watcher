@@ -89,6 +89,12 @@ class Prefs(context: Context) {
     fun setBuildLimit(v: Int) =
         sp.edit().putInt("build_limit", v.coerceIn(1, MAX_BUILD_LIMIT)).apply()
 
+    // ---------- 下载代理 ----------
+
+    fun getUseProxy(): Boolean = sp.getBoolean("use_proxy", false)
+
+    fun setUseProxy(v: Boolean) = sp.edit().putBoolean("use_proxy", v).apply()
+
     // ---------- 构建版本号缓存（按提交哈希，值形如 "2761|3.3.1-32761"） ----------
 
     fun getBuildMeta(sha: String): String? = sp.getString("bm2_$sha", null)

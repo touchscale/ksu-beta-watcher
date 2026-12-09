@@ -31,7 +31,8 @@ object UpdateChecker {
         val currentVersion: String,
         val entries: List<Entry>,
         val releaseUrl: String,
-        val apkAssetId: Long?
+        val apkAssetId: Long?,
+        val apkUrl: String? = null
     )
 
     sealed class Result {
@@ -40,7 +41,14 @@ object UpdateChecker {
         data class Error(val message: String) : Result()
     }
 
-    private data class Rel(val name: String, val tag: String, val body: String, val url: String, val apkAssetId: Long?)
+    private data class Rel(
+        val name: String,
+        val tag: String,
+        val body: String,
+        val url: String,
+        val apkAssetId: Long?,
+        val apkUrl: String? = null
+    )
 
     fun check(context: Context, token: String?): Result {
         val curVer = try {
@@ -79,7 +87,7 @@ object UpdateChecker {
             }
             if (entries.size >= 30) break
         }
-        return Result.Update(Info(latestVer, curVer, entries, latest.url, latest.apkAssetId))
+        return Result.Update(Info(latestVer, curVer, entries, latest.url, latest.apkAssetId, latest.apkUrl))
     }
 
     /** 解析 release body 为 (中文列表, 英文列表)。 */
@@ -134,12 +142,14 @@ object UpdateChecker {
             val o = arr.getJSONObject(i)
             if (o.optBoolean("draft", false)) continue
             var apkId: Long? = null
+            var apkUrl: String? = null
             val assets = o.optJSONArray("assets")
             if (assets != null) {
                 for (k in 0 until assets.length()) {
                     val a = assets.getJSONObject(k)
                     if (a.optString("name", "").endsWith(".apk", true)) {
                         apkId = a.optLong("id", 0L)
+                        apkUrl = a.optString("browser_download_url", "").ifBlank { null }
                         break
                     }
                 }
@@ -150,7 +160,8 @@ object UpdateChecker {
                     tag = o.optString("tag_name", ""),
                     body = o.optString("body", ""),
                     url = o.optString("html_url", ""),
-                    apkAssetId = apkId
+                    apkAssetId = apkId,
+                    apkUrl = apkUrl
                 )
             )
         }

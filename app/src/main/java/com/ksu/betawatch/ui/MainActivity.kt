@@ -30,6 +30,7 @@ import com.ksu.betawatch.data.Prefs
 import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
+import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.Notifications
 import com.ksu.betawatch.worker.CheckWorker
@@ -62,6 +63,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_check_update -> { doCheckUpdate(manual = true); true }
                 R.id.action_download_settings -> { showDownloadSettingsDialog(); true }
                 R.id.action_build_limit -> { showBuildLimitDialog(); true }
+                R.id.action_proxy -> { showProxyDialog(); true }
                 R.id.action_token -> { showTokenChoiceDialog(); true }
                 else -> false
             }
@@ -227,7 +229,7 @@ class MainActivity : AppCompatActivity() {
         btn.text = "0%"
         cancelBtn.text = "隐藏"
         ApkDownloader.downloadSelfUpdateAndInstall(
-            this, assetId, info.latestVersion, token,
+            this, assetId, info.apkUrl, info.latestVersion, token,
             onProgress = { pct ->
                 runOnUiThread {
                     btn.text = if (pct < 0) "下载中…" else "$pct%"
@@ -424,6 +426,40 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dlg.show()
+    }
+
+    /** 下载代理开关：开启后内测包与自身更新走 gh.dpik.top。 */
+    private fun showProxyDialog() {
+        val p = Prefs(this)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val cb = CheckBox(this).apply {
+            text = "使用 ${DownloadProxy.BASE} 加速下载"
+            isChecked = p.getUseProxy()
+        }
+        val tip = TextView(this).apply {
+            text = "开启后，内测包和应用自身更新会经该代理下载；代理不可用时自动回退直连。注意：代理服务能看到请求内容，内测包下载还会带上你的 GitHub Token。"
+            textSize = 13f
+            setPadding(0, pad / 2, 0, 0)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(cb)
+            addView(tip)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("下载代理")
+            .setView(wrap)
+            .setPositiveButton("保存") { _, _ ->
+                p.setUseProxy(cb.isChecked)
+                Toast.makeText(
+                    this,
+                    if (cb.isChecked) "已开启代理下载" else "已关闭代理下载",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun requestNotifyPermissionIfNeeded() {

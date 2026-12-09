@@ -1,6 +1,7 @@
 package com.ksu.betawatch.data
 
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.util.DownloadProxy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -93,9 +94,10 @@ object GitHubApi {
         artifactId: Long,
         token: String,
         destDir: File,
+        useProxy: Boolean = false,
         onProgress: ((read: Long, total: Long) -> Unit)? = null
     ): File {
-        val url = "$API/repos/$OWNER/$REPO/actions/artifacts/$artifactId/zip"
+        val url = DownloadProxy.wrap("$API/repos/$OWNER/$REPO/actions/artifacts/$artifactId/zip", useProxy)
         val zipFile = File(destDir, "manager-$artifactId.zip")
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             setRequestProperty("User-Agent", UA)
