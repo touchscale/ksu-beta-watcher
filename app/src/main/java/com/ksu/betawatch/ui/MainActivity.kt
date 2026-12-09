@@ -1,6 +1,9 @@
 package com.ksu.betawatch.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -8,7 +11,6 @@ import android.os.Build as AndroidBuild
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -16,13 +18,15 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
 import com.ksu.betawatch.data.Prefs
@@ -33,158 +37,71 @@ import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.Notifications
 import com.ksu.betawatch.worker.CheckWorker
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var repo: BuildRepository
     private lateinit var prefs: Prefs
-    private lateinit var adapter: BuildAdapter
-    private lateinit var swipe: SwipeRefreshLayout
-    private lateinit var recycler: RecyclerView
-    private lateinit var emptyView: TextView
-    private lateinit var infoView: TextView
     private var downloadDialog: AlertDialog? = null
 
-    private lateinit var screenHome: View
-    private lateinit var screenSettings: View
-    private lateinit var navHome: View
-    private lateinit var navSettings: View
-    private lateinit var settingsGeneral: LinearLayout
-    private lateinit var settingsDownload: LinearLayout
-    private lateinit var aboutText: TextView
-
-    private var rowLimit: TextView? = null
-    private var rowProxy: TextView? = null
-    private var rowToken: TextView? = null
-    private var rowDownload: TextView? = null
-    private var rowUpdate: TextView? = null
+    private var buildsState by mutableStateOf<List<Build>>(emptyList())
+    private var infoState by mutableStateOf("")
+    private var tabState by mutableIntStateOf(0)
+    private var settingsTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
         repo = BuildRepository(this)
         prefs = Prefs(this)
         Notifications.ensureChannels(this)
 
-        swipe = findViewById(R.id.swipe)
-        recycler = findViewById(R.id.recycler)
-        emptyView = findViewById(R.id.empty)
-        infoView = findViewById(R.id.info)
-
-        screenHome = findViewById(R.id.screen_home)
-        screenSettings = findViewById(R.id.screen_settings)
-        navHome = findViewById(R.id.nav_home)
-        navSettings = findViewById(R.id.nav_settings)
-        settingsGeneral = findViewById(R.id.settings_general)
-        settingsDownload = findViewById(R.id.settings_download)
-        aboutText = findViewById(R.id.about_text)
-
-        setupSettings()
-        navHome.setOnClickListener { selectTab(0) }
-        navSettings.setOnClickListener { selectTab(1) }
-        selectTab(0)
-
-        adapter = BuildAdapter(
-            onDownload = { b -> startBuildDownload(b) },
-            onOpen = { b -> openUrl(b.runUrl) }
-        )
-        recycler.layoutManager = LinearLayoutManager(this)
-        recycler.adapter = adapter
-        swipe.setOnRefreshListener { refresh() }
+        setContent {
+            val tick = settingsTick
+            KsuApp(
+                builds = buildsState,
+                info = infoState,
+                tab = tabState,
+                settings = settingsSummary(tick),
+                onTab = { tabState = it },
+                onRefresh = { refresh() },
+                onDownload = { startBuildDownload(it) },
+                onCopy = { copyBuild(it) },
+                onOpen = { openUrl(it.runUrl) },
+                onLimit = { showBuildLimitDialog() },
+                onProxy = { showProxyDialog() },
+                onToken = { showTokenChoiceDialog() },
+                onDownloadSettings = { showDownloadSettingsDialog() },
+                onCheckUpdate = { doCheckUpdate(manual = true) }
+            )
+        }
 
         requestNotifyPermissionIfNeeded()
         CheckWorker.schedule(this)
 
         render(repo.loadCached())
         refresh()
-
-        // 打开应用自动检查更新
         doCheckUpdate(manual = false)
     }
 
-    // ---------- 底部导航 / 设置页 ----------
-
-    private fun selectTab(index: Int) {
-        screenHome.visibility = if (index == 0) View.VISIBLE else View.GONE
-        screenSettings.visibility = if (index == 1) View.VISIBLE else View.GONE
-        val selectedColor = ContextCompat.getColor(this, R.color.primary)
-        val normalColor = ContextCompat.getColor(this, R.color.nav_icon)
-        styleNavItem(index == 0, R.id.nav_home_icon, R.id.nav_home_text, selectedColor, normalColor)
-        styleNavItem(index == 1, R.id.nav_settings_icon, R.id.nav_settings_text, selectedColor, normalColor)
-        if (index == 1) updateSettingsSummaries()
-    }
-
-    private fun styleNavItem(
-        selected: Boolean,
-        iconId: Int,
-        textId: Int,
-        selectedColor: Int,
-        normalColor: Int
-    ) {
-        val icon = findViewById<android.widget.ImageView>(iconId)
-        val text = findViewById<TextView>(textId)
-        val color = if (selected) selectedColor else normalColor
-        icon.setColorFilter(color)
-        icon.alpha = if (selected) 1f else 0.65f
-        text.setTextColor(color)
-        text.alpha = if (selected) 1f else 0.65f
-    }
-
-    private fun setupSettings() {
-        rowLimit = addSettingRow(settingsGeneral, "拉取条数") { showBuildLimitDialog() }
-        rowProxy = addSettingRow(settingsGeneral, "下载代理") { showProxyDialog() }
-        rowToken = addSettingRow(settingsDownload, "GitHub Token") { showTokenChoiceDialog() }
-        rowDownload = addSettingRow(settingsDownload, "下载设置") { showDownloadSettingsDialog() }
-        rowUpdate = addSettingRow(settingsDownload, "检查更新") { doCheckUpdate(manual = true) }
-        updateSettingsSummaries()
-    }
-
-    private fun addSettingRow(container: LinearLayout, title: String, onClick: () -> Unit): TextView {
-        val density = resources.displayMetrics.density
-        if (container.childCount > 0) {
-            val divider = View(this)
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (density).toInt().coerceAtLeast(1)
-            )
-            lp.marginStart = (20 * density).toInt()
-            divider.layoutParams = lp
-            divider.setBackgroundColor(ContextCompat.getColor(this, R.color.nav_stroke))
-            container.addView(divider)
-        }
-        val row = layoutInflater.inflate(R.layout.item_setting_row, container, false)
-        row.findViewById<TextView>(R.id.row_title).text = title
-        val summary = row.findViewById<TextView>(R.id.row_summary)
-        row.setOnClickListener { onClick() }
-        container.addView(row)
-        return summary
-    }
-
-    private fun updateSettingsSummaries() {
-        rowLimit?.text = "首页最多显示 ${prefs.getBuildLimit()} 条"
-        rowProxy?.text = if (prefs.getUseProxy()) {
-            "已开启 · ${DownloadProxy.BASE}"
-        } else {
-            "未开启（直连 GitHub）"
-        }
-        rowToken?.text = repo.tokenStateLabel()
-        rowDownload?.text = "Download/${prefs.getDownloadSubdir()} · 安装完成后删除安装包：${
-            if (prefs.getDeleteAfterInstall()) "开" else "关"
-        }"
-        rowUpdate?.text = "当前版本 v${currentVersionName()}"
-        aboutText.text = "KSUBetaWatcher v${currentVersionName()} · 监控 tiann/KernelSU CI 构建"
+    /** tick 用于设置保存后让 Compose 重新读取偏好。 */
+    private fun settingsSummary(tick: Int): SettingsSummary {
+        if (tick < 0) Unit
+        return SettingsSummary(
+            limit = "首页最多显示 ${prefs.getBuildLimit()} 条",
+            proxy = if (prefs.getUseProxy()) "已开启 · ${DownloadProxy.BASE}" else "未开启（直连 GitHub）",
+            token = repo.tokenStateLabel(),
+            download = "Download/${prefs.getDownloadSubdir()} · 安装后删除：${
+                if (prefs.getDeleteAfterInstall()) "开" else "关"
+            }",
+            update = "当前版本 v${currentVersionName()}",
+            about = "KSUBetaWatcher v${currentVersionName()} · 监控 tiann/KernelSU CI 构建"
+        )
     }
 
     private fun refresh() {
-        swipe.isRefreshing = true
         Thread {
             val result = repo.refresh()
             runOnUiThread {
-                swipe.isRefreshing = false
                 when (result) {
                     is BuildRepository.Result.Success -> {
                         render(result.builds)
@@ -199,24 +116,33 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(list: List<Build>) {
         val inst = InstalledKsu.read(this)
-        adapter.installedSha = inst.sha
-        adapter.latestRunId = list.maxOfOrNull { it.runId } ?: 0L
-        adapter.submit(list.take(prefs.getBuildLimit()))
-        val empty = list.isEmpty()
-        emptyView.visibility = if (empty) View.VISIBLE else View.GONE
-        recycler.visibility = if (empty) View.GONE else View.VISIBLE
-        updateInfo(inst, list)
-    }
-
-    private fun updateInfo(inst: InstalledKsu.Info, list: List<Build>) {
+        val shown = list.take(prefs.getBuildLimit())
+        buildsState = shown
         val installedStr = if (inst.installed) "已装 ${inst.label}" else "未检测到 KernelSU"
-        val latest = list.maxByOrNull { it.runId }
+        val latest = shown.maxByOrNull { it.runId }
         val latestStr = latest?.let { "最新 ${it.versionLabel}" } ?: "最新 -"
         val updateHint = if (inst.installed && latest != null &&
             !InstalledKsu.matches(latest.sha, inst.sha)
         ) "  ·  ⬆ 有更新" else ""
-        val tokenState = repo.tokenStateLabel()
-        infoView.text = "$installedStr  ·  $latestStr$updateHint  ·  $tokenState"
+        infoState = "$installedStr  ·  $latestStr$updateHint  ·  ${repo.tokenStateLabel()}"
+    }
+
+    private fun copyBuild(b: Build) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("KSU ${b.versionLabel}", buildCopyText(b)))
+        Toast.makeText(this, "已复制 ${b.versionLabel} 中文更新日志", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun buildCopyText(b: Build): String {
+        val sb = StringBuilder()
+        sb.append("管理器\n")
+        sb.append("分支：main\n")
+        sb.append(b.versionLabel)
+        if (b.changelog.isNotEmpty()) {
+            sb.append("\n")
+            sb.append(b.changelog.joinToString("\n") { it.zhLine })
+        }
+        return sb.toString()
     }
 
     private fun openUrl(url: String) {
@@ -413,7 +339,7 @@ class MainActivity : AppCompatActivity() {
             render(repo.loadCached())
             return
         }
-        updateSettingsSummaries()
+        settingsTick++
         render(repo.loadCached())
         Toast.makeText(this, "已使用内置 Token", Toast.LENGTH_SHORT).show()
     }
@@ -435,7 +361,7 @@ class MainActivity : AppCompatActivity() {
             .setView(wrap)
             .setPositiveButton("保存") { _, _ ->
                 repo.setToken(input.text.toString().trim())
-                updateSettingsSummaries()
+                settingsTick++
                 render(repo.loadCached())
                 Toast.makeText(this, "已保存 Token", Toast.LENGTH_SHORT).show()
             }
@@ -469,7 +395,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("保存") { _, _ ->
                 p.setDownloadSubdir(subInput.text.toString())
                 p.setDeleteAfterInstall(delCheck.isChecked)
-                updateSettingsSummaries()
+                settingsTick++
                 Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("取消", null)
@@ -508,7 +434,7 @@ class MainActivity : AppCompatActivity() {
                     n < 1 || n > 100 -> input.error = "取值范围 1~100"
                     else -> {
                         p.setBuildLimit(n)
-                        updateSettingsSummaries()
+                        settingsTick++
                         dlg.dismiss()
                         Toast.makeText(this, "已保存：$n 条", Toast.LENGTH_SHORT).show()
                         refresh()
@@ -543,7 +469,7 @@ class MainActivity : AppCompatActivity() {
             .setView(wrap)
             .setPositiveButton("保存") { _, _ ->
                 p.setUseProxy(cb.isChecked)
-                updateSettingsSummaries()
+                settingsTick++
                 Toast.makeText(
                     this,
                     if (cb.isChecked) "已开启代理下载" else "已关闭代理下载",
