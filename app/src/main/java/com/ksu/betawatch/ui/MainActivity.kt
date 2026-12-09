@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build as AndroidBuild
 import android.os.Bundle
 import android.view.View
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -55,6 +56,7 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_refresh -> { refresh(); true }
                 R.id.action_check_update -> { doCheckUpdate(manual = true); true }
+                R.id.action_download_settings -> { showDownloadSettingsDialog(); true }
                 R.id.action_token -> { showTokenDialog(); true }
                 else -> false
             }
@@ -235,6 +237,37 @@ class MainActivity : AppCompatActivity() {
                 repo.setToken(input.text.toString().trim())
                 render(repo.loadCached())
                 if (promptOnly) Toast.makeText(this, "已保存 Token", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showDownloadSettingsDialog() {
+        val p = Prefs(this)
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val subInput = EditText(this).apply {
+            setText(p.getDownloadSubdir())
+            hint = "Download 下的子目录，如 KSU"
+        }
+        val delCheck = CheckBox(this).apply {
+            text = "安装完成后删除安装包（公共 Download 里那份）"
+            isChecked = p.getDeleteAfterInstall()
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(TextView(this@MainActivity).apply { text = "下载目录：Download/" })
+            addView(subInput)
+            addView(delCheck)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("下载设置")
+            .setView(wrap)
+            .setPositiveButton("保存") { _, _ ->
+                p.setDownloadSubdir(subInput.text.toString())
+                p.setDeleteAfterInstall(delCheck.isChecked)
+                Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("取消", null)
             .show()

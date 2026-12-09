@@ -27,6 +27,21 @@ class Prefs(context: Context) {
 
     fun setLastShownUpdateVersion(v: String) = sp.edit().putString("last_shown_update_version", v).apply()
 
+    // ---------- 下载设置 ----------
+
+    fun getDownloadSubdir(): String = sp.getString("download_subdir", "KSU") ?: "KSU"
+
+    fun setDownloadSubdir(v: String) =
+        sp.edit().putString("download_subdir", v.trim().trim('/').ifBlank { "KSU" }).apply()
+
+    fun getDeleteAfterInstall(): Boolean = sp.getBoolean("delete_after_install", false)
+
+    fun setDeleteAfterInstall(v: Boolean) = sp.edit().putBoolean("delete_after_install", v).apply()
+
+    fun getLastApkUri(): String = sp.getString("last_apk_uri", "") ?: ""
+
+    fun setLastApkUri(v: String) = sp.edit().putString("last_apk_uri", v).apply()
+
     // ---------- 翻译缓存 ----------
 
     private fun transMap(): MutableMap<String, String> {

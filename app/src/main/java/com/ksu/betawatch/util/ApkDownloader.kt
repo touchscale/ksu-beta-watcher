@@ -26,7 +26,18 @@ object ApkDownloader {
                 val artifact = GitHubApi.findManagerArtifact(build.runId, token)
                     ?: throw Exception("该构建没有可下载的 manager 产物（可能已过期）")
                 val apk = GitHubApi.downloadApk(artifact.first, token, dir)
+
+                // 另存一份到公共 Download/<子目录>/
+                val prefs = com.ksu.betawatch.data.Prefs(context)
+                val subdir = prefs.getDownloadSubdir()
+                val fileName = "KernelSU-ci${build.runNumber}-${build.sha}.apk"
+                val savedUri = DownloadStore.saveToDownloads(context, subdir, fileName, apk.inputStream())
+                if (savedUri != null) prefs.setLastApkUri(savedUri.toString())
+
+                // 用临时 APK 安装（可靠），装完删除临时那份；公共 Download 那份保留
                 install(context, apk)
+                apk.delete()
+
                 Notifications.notifyDownloadDone(context, build.versionLabel)
             } catch (e: Exception) {
                 Notifications.notifyError(context, "下载失败：${e.message ?: "未知错误"}")

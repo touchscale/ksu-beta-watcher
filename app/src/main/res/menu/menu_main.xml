@@ -10,6 +10,10 @@
         android:title="检查更新"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_download_settings"
+        android:title="下载设置"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_token"
         android:title="设置 GitHub Token"
         app:showAsAction="never" />
