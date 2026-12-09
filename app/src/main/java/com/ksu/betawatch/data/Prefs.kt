@@ -51,8 +51,8 @@ class Prefs(context: Context) {
         m[key] = zh
         // 简单上限，避免无限增长
         if (m.size > 800) {
-            val it = m.keys.iterator()
-            repeat(200) { if (it.hasNext()) { it.next(); it.remove() } }
+            val iter = m.keys.iterator()
+            repeat(200) { if (iter.hasNext()) { iter.next(); iter.remove() } }
         }
         val o = JSONObject()
         for ((k, v) in m) o.put(k, v)
