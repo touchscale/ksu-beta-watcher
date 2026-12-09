@@ -191,7 +191,7 @@ private fun HomeScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -220,7 +220,7 @@ private fun BuildCard(
                 Spacer(Modifier.weight(1f))
                 Text(b.versionTag ?: "", fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
             }
-            Text("Branch: main", fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceSecondary)
+            Text("Branch: main", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceSecondary)
             val isCurrent = InstalledKsu.matches(b.sha, installedSha)
             val isLatest = b.runId == latestRunId
             val tag = when {
@@ -241,7 +241,7 @@ private fun BuildCard(
             }
             Text(
                 text = changelogText(b),
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 color = MiuixTheme.colorScheme.onSurface
             )
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -296,7 +296,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
         Text(
             text = title,
             modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -317,7 +317,7 @@ private fun SettingRow(title: String, summary: String, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp)
             if (summary.isNotBlank()) {
-                Text(summary, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceSecondary)
+                Text(summary, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceSecondary)
             }
         }
         Icon(
