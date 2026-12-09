@@ -38,8 +38,9 @@ class BuildRepository(private val context: Context) {
                 if (displayed.size >= 15) break
                 val prev = all.getOrNull(i + 1)
                 val cachedCl = cached[b.runId]?.changelog.orEmpty()
+                val cachedValid = cachedCl.isNotEmpty() && cachedCl.any { it.subject.isNotBlank() }
                 val changelog = when {
-                    cachedCl.isNotEmpty() -> cachedCl
+                    cachedValid -> cachedCl
                     prev != null && prev.shaFull.isNotBlank() && prev.shaFull != b.shaFull ->
                         buildChangelog(prev.shaFull, b.shaFull, token)
                     else -> emptyList()
