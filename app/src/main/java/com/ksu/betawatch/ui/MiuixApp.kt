@@ -171,6 +171,7 @@ private fun HomeScreen(
     ) {
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.defaultColors(color = Color(0xFFDFFAE4))
             ) {
                 Text(
