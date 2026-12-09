@@ -27,6 +27,16 @@ object AstraIslandReporter {
     @Volatile
     private var lastPercent: Int = -1
 
+    /** 星流是否已安装（不要求星河岛已启用）。 */
+    fun isHostInstalled(context: Context): Boolean = try {
+        ensureClient(context)?.isHostInstalled() == true
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** 当前是否已连接星河岛，可用于显示内容。 */
+    fun isActive(): Boolean = client?.isReady == true
+
     /** 连接星河岛并在限定时间内等待就绪；返回是否可用。应在后台线程调用。 */
     fun ensureReady(context: Context, timeoutMs: Long): Boolean {
         val c = try {

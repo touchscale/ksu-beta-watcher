@@ -148,6 +148,24 @@ object Notifications {
         }
     }
 
+    /** 星河岛接管进度时使用的低干扰通知：无进度条，避免系统流体云重复显示。 */
+    fun notifyDownloadSuppressed(context: Context, label: String) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("正在下载 $label")
+            .setContentText("进度已在星流·星河岛显示")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1001, n)
+        } catch (_: Exception) {
+        }
+    }
+
     fun notifyDownloadDone(context: Context, label: String) {
         ensureChannels(context)
         if (!canPost(context)) return
