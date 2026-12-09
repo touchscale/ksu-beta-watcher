@@ -27,6 +27,16 @@ object AstraIslandReporter {
     @Volatile
     private var lastPercent: Int = -1
 
+    /** 应用启动时提前连接，保证下载开始时能立刻判断星河岛是否可用。 */
+    fun prepare(context: Context) {
+        Thread {
+            try {
+                ensureClient(context)
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
     /** 星流是否已安装（不要求星河岛已启用）。 */
     fun isHostInstalled(context: Context): Boolean = try {
         ensureClient(context)?.isHostInstalled() == true

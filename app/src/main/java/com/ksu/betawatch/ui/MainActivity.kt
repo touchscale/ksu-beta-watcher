@@ -36,6 +36,7 @@ import com.ksu.betawatch.data.Prefs
 import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
+import com.ksu.betawatch.util.AstraIslandReporter
 import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.Notifications
@@ -96,6 +97,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         startOnboarding()
+        AstraIslandReporter.prepare(this)
         CheckWorker.schedule(this)
 
         render(repo.loadCached())

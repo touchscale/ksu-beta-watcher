@@ -29,7 +29,7 @@ object ApkDownloader {
         Thread {
             // 星河岛可用时只用星河岛展示，避免同时触发系统流体云
             var systemLive = !(AstraIslandReporter.isHostInstalled(context) &&
-                AstraIslandReporter.ensureReady(context, 800))
+                AstraIslandReporter.ensureReady(context, 2000))
             Notifications.notifyDownloadStart(context, build.versionLabel, systemLive)
             DownloadService.start(context, build.versionLabel, systemLive)
             AstraIslandReporter.update(context, build.versionLabel, -1)
@@ -120,7 +120,7 @@ object ApkDownloader {
         }
         Thread {
             var systemLive = !(AstraIslandReporter.isHostInstalled(context) &&
-                AstraIslandReporter.ensureReady(context, 800))
+                AstraIslandReporter.ensureReady(context, 2000))
             Notifications.notifyDownloadStart(context, "v$version", systemLive)
             DownloadService.start(context, "v$version", systemLive)
             AstraIslandReporter.update(context, "v$version", -1)
