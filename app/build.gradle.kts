@@ -23,7 +23,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ksu.betawatch"
-        minSdk = 26
+        minSdk = 33
         targetSdk = 34
         versionCode = appVersionCode
         versionName = appVersionName
@@ -72,7 +72,6 @@ androidComponents {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jsoup:jsoup:1.17.2")
 
@@ -80,10 +79,11 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material:material-icons-extended")
 
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc05")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc05")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc05")
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc05")
 }

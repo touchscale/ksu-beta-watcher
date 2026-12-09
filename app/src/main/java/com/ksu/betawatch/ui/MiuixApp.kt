@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -27,13 +28,21 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
@@ -59,6 +68,7 @@ fun KsuApp(
     builds: List<Build>,
     info: String,
     tab: Int,
+    refreshing: Boolean,
     settings: SettingsSummary,
     onTab: (Int) -> Unit,
     onRefresh: () -> Unit,
@@ -74,37 +84,69 @@ fun KsuApp(
     MiuixTheme(
         controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.System) },
         content = {
+            val backdrop = rememberLayerBackdrop()
+            val scrollBehavior = MiuixScrollBehavior()
+            val glass = isRuntimeShaderSupported()
             Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = "KSU 内测版监控",
-                        actions = {
-                            if (tab == 0) TextButton("刷新", onClick = onRefresh)
-                        }
-                    )
+                    if (glass) {
+                        GlassTopAppBar(
+                            title = "KSU 内测版监控",
+                            expandable = true,
+                            backdrop = backdrop,
+                            scrollBehavior = scrollBehavior
+                        )
+                    } else {
+                        TopAppBar(title = "KSU 内测版监控")
+                    }
                 },
                 bottomBar = {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-                        NavigationBar(modifier = Modifier.fillMaxWidth()) {
-                            NavigationBarItem(
-                                selected = tab == 0,
-                                onClick = { onTab(0) },
-                                icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
-                                label = "主页"
-                            )
-                            NavigationBarItem(
-                                selected = tab == 1,
-                                onClick = { onTab(1) },
-                                icon = MiuixIcons.Symbol.AppSettings.toImageVector(),
-                                label = "设置"
-                            )
+                    if (glass) {
+                        GlassNavigationBar(
+                            items = listOf(
+                                GlassNavigationItem(
+                                    icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
+                                    label = "主页"
+                                ),
+                                GlassNavigationItem(
+                                    icon = MiuixIcons.Symbol.AppSettings.toImageVector(),
+                                    label = "设置"
+                                )
+                            ),
+                            selectedIndex = tab,
+                            onSelect = { onTab(it) },
+                            backdrop = backdrop,
+                            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp)
+                        )
+                    } else {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                            NavigationBar(modifier = Modifier.fillMaxWidth()) {
+                                NavigationBarItem(
+                                    selected = tab == 0,
+                                    onClick = { onTab(0) },
+                                    icon = MiuixIcons.Symbol.HomeScreen.toImageVector(),
+                                    label = "主页"
+                                )
+                                NavigationBarItem(
+                                    selected = tab == 1,
+                                    onClick = { onTab(1) },
+                                    icon = MiuixIcons.Symbol.AppSettings.toImageVector(),
+                                    label = "设置"
+                                )
+                            }
                         }
                     }
                 }
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(Modifier.fillMaxSize().layerBackdrop(backdrop).padding(padding)) {
                     if (tab == 0) {
-                        HomeScreen(builds, info, onDownload, onCopy, onOpen)
+                        PullToRefresh(
+                            isRefreshing = refreshing,
+                            onRefresh = onRefresh,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            HomeScreen(builds, info, onDownload, onCopy, onOpen)
+                        }
                     } else {
                         SettingsScreen(settings, onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate)
                     }
@@ -144,7 +186,7 @@ private fun HomeScreen(
             }
         }
         items(builds) { b -> BuildCard(b, onDownload, onCopy, onOpen) }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }
 
@@ -178,12 +220,10 @@ private fun BuildCard(
                 fontSize = 13.sp,
                 color = MiuixTheme.colorScheme.onSurface
             )
-            Row {
-                TextButton("下载", onClick = { onDownload(b) })
-                Spacer(Modifier.width(4.dp))
-                TextButton("复制", onClick = { onCopy(b) })
-                Spacer(Modifier.width(4.dp))
-                TextButton("打开原文", onClick = { onOpen(b) })
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton("下载", onClick = { onDownload(b) }, modifier = Modifier.weight(1f))
+                TextButton("复制", onClick = { onCopy(b) }, modifier = Modifier.weight(1f))
+                TextButton("打开原文", onClick = { onOpen(b) }, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -198,7 +238,7 @@ private fun SettingsScreen(
     onDownloadSettings: () -> Unit,
     onCheckUpdate: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp)) {
         SectionCard("通用") {
             SettingRow("拉取条数", s.limit, onLimit)
             HorizontalDivider()

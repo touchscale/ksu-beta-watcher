@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main, miuix ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -39,8 +39,10 @@ jobs:
       - name: Compute version
         id: meta
         run: |
-          echo "vname=1.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
-          echo "vcode=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          RUN=${{ github.run_number }}
+          if [ "$RUN" -gt 42 ]; then PATCH=$((RUN - 42)); else PATCH=0; fi
+          echo "vname=1.2.$PATCH" >> "$GITHUB_OUTPUT"
+          echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ci-keystore.jks

@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private var buildsState by mutableStateOf<List<Build>>(emptyList())
     private var infoState by mutableStateOf("")
     private var tabState by mutableIntStateOf(0)
+    private var refreshing by mutableStateOf(false)
     private var settingsTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
                 builds = buildsState,
                 info = infoState,
                 tab = tabState,
+                refreshing = refreshing,
                 settings = settingsSummary(tick),
                 onTab = { tabState = it },
                 onRefresh = { refresh() },
@@ -99,9 +101,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
+        refreshing = true
         Thread {
             val result = repo.refresh()
             runOnUiThread {
+                refreshing = false
                 when (result) {
                     is BuildRepository.Result.Success -> {
                         render(result.builds)
