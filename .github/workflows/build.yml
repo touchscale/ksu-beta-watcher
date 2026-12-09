@@ -62,7 +62,7 @@ jobs:
         id: notes
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
-          import subprocess, json, urllib.request, urllib.parse
+          import subprocess, json, time, urllib.request, urllib.parse
 
           def sh(cmd):
               return subprocess.run(cmd, capture_output=True, text=True, shell=True).stdout.strip()
@@ -73,15 +73,44 @@ jobs:
           if not msgs:
               msgs = ["No code changes"]
 
+          def has_cjk(t):
+              return any("\u4e00" <= ch <= "\u9fff" for ch in t)
+
+          def tr_mymemory(t):
+              q = urllib.parse.quote(t)
+              url = ("https://api.mymemory.translated.net/get?q=" + q +
+                     "&langpair=en%7Czh-CN&de=kubetawatch@users.noreply.github.com")
+              d = json.load(urllib.request.urlopen(url, timeout=20))
+              if str(d.get("responseStatus")) not in ("200", "None"):
+                  return ""
+              z = (d.get("responseData") or {}).get("translatedText") or ""
+              return z.strip()
+
+          def tr_google(t):
+              q = urllib.parse.quote(t)
+              url = ("https://translate.googleapis.com/translate_a/single?client=gtx"
+                     "&sl=en&tl=zh-CN&dt=t&q=" + q)
+              d = json.load(urllib.request.urlopen(url, timeout=20))
+              return "".join(seg[0] for seg in d[0] if seg and seg[0]).strip()
+
           def tr(t):
-              try:
-                  q = urllib.parse.quote(t)
-                  url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en%7Czh-CN"
-                  d = json.load(urllib.request.urlopen(url, timeout=15))
-                  z = (d.get("responseData") or {}).get("translatedText") or ""
-                  return z if z.strip() else t
-              except Exception:
+              if has_cjk(t):
                   return t
+              for _ in range(3):
+                  try:
+                      z = tr_mymemory(t)
+                      if z and z.strip().lower() != t.strip().lower():
+                          return z
+                  except Exception:
+                      pass
+                  time.sleep(2)
+              try:
+                  z = tr_google(t)
+                  if z:
+                      return z
+              except Exception:
+                  pass
+              return t
 
           zh = [f"{i+1}. {tr(m)}" for i, m in enumerate(msgs)]
           en = [f"{i+1}. {m}" for i, m in enumerate(msgs)]
