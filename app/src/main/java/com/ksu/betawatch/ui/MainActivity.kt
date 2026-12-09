@@ -194,9 +194,24 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("发现新版本 v${info.latestVersion}")
             .setView(scroll)
-            .setPositiveButton("去下载") { _, _ -> openUrl(info.releaseUrl) }
+            .setPositiveButton("下载") { _, _ -> startSelfUpdate(info) }
             .setNegativeButton("以后再说", null)
             .show()
+    }
+
+    /** 检测到新版本后：直接下载 APK 并拉起安装器。 */
+    private fun startSelfUpdate(info: UpdateChecker.Info) {
+        val token = repo.getToken()
+        if (token.isBlank()) {
+            showTokenDialog(true)
+            return
+        }
+        val assetId = info.apkAssetId
+        if (assetId == null) {
+            openUrl(info.releaseUrl)   // 没有 APK 资产时退回打开 release 页
+            return
+        }
+        ApkDownloader.downloadSelfUpdateAndInstall(this, assetId, info.latestVersion, token)
     }
 
     // ---------- 设置 Token ----------

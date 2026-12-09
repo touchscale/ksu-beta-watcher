@@ -75,7 +75,7 @@ class BuildAdapter(
                 zhTv.visibility = View.GONE
             } else {
                 zhTv.visibility = View.VISIBLE
-                zhTv.text = "中文：\n" + b.changelog.joinToString("\n") { it.zhLine }
+                zhTv.text = b.changelog.joinToString("\n") { it.zhLine }
             }
 
             downloadBtn.isEnabled = b.isSuccess

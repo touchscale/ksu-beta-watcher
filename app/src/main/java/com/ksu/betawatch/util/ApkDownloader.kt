@@ -6,9 +6,11 @@ import androidx.core.content.FileProvider
 import com.ksu.betawatch.data.GitHubApi
 import com.ksu.betawatch.model.Build
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * 用 GitHub token 下载某次 CI 构建的 APK 产物并触发安装。
+ * 用 GitHub token 下载 APK 并触发安装（KSU 构建产物 / 本应用自更新）。
  */
 object ApkDownloader {
 
@@ -26,6 +28,36 @@ object ApkDownloader {
                 val apk = GitHubApi.downloadApk(artifact.first, token, dir)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, build.versionLabel)
+            } catch (e: Exception) {
+                Notifications.notifyError(context, "下载失败：${e.message ?: "未知错误"}")
+            }
+        }.start()
+    }
+
+    /** 下载本应用最新版 APK（来自 release 资产）并拉起安装。 */
+    fun downloadSelfUpdateAndInstall(context: Context, assetId: Long, version: String, token: String) {
+        if (token.isBlank()) {
+            Notifications.notifyError(context, "请先在菜单「设置 GitHub Token」里填入 token")
+            return
+        }
+        Notifications.notifyDownloadStart(context, "v$version")
+        Thread {
+            try {
+                val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
+                val apk = File(dir, "KSUBetaWatcher-v$version.apk")
+                val url = "https://api.github.com/repos/touchscale/ksu-beta-watcher/releases/assets/$assetId"
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("User-Agent", "KSUBetaWatcher")
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("Authorization", "Bearer $token")
+                    instanceFollowRedirects = true
+                    connectTimeout = 30000
+                    readTimeout = 180000
+                }
+                if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
+                conn.inputStream.use { input -> apk.outputStream().use { out -> input.copyTo(out) } }
+                install(context, apk)
+                Notifications.notifyDownloadDone(context, "v$version")
             } catch (e: Exception) {
                 Notifications.notifyError(context, "下载失败：${e.message ?: "未知错误"}")
             }
