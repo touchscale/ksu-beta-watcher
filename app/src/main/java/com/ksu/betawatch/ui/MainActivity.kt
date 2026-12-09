@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build as AndroidBuild
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.widget.CheckBox
@@ -51,7 +53,13 @@ class MainActivity : AppCompatActivity() {
     private var refreshing by mutableStateOf(false)
     private var installedSha by mutableStateOf<String?>(null)
     private var latestRunId by mutableLongStateOf(0L)
+    private var permTick by mutableIntStateOf(0)
     private var settingsTick by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        permTick++
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +69,7 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val tick = settingsTick
+            val ptick = permTick
             KsuApp(
                 builds = buildsState,
                 info = infoState,
@@ -69,6 +78,7 @@ class MainActivity : AppCompatActivity() {
                 installedSha = installedSha,
                 latestRunId = latestRunId,
                 settings = settingsSummary(tick),
+                permissions = permissionSummary(ptick),
                 onTab = { tabState = it },
                 onRefresh = { refresh() },
                 onDownload = { startBuildDownload(it) },
@@ -78,11 +88,14 @@ class MainActivity : AppCompatActivity() {
                 onProxy = { showProxyDialog() },
                 onToken = { showTokenChoiceDialog() },
                 onDownloadSettings = { showDownloadSettingsDialog() },
-                onCheckUpdate = { doCheckUpdate(manual = true) }
+                onCheckUpdate = { doCheckUpdate(manual = true) },
+                onNotifyPermission = { requestNotifyPermission() },
+                onBackgroundPermission = { requestBatteryExemption() },
+                onLockGuide = { showLockGuideDialog() }
             )
         }
 
-        requestNotifyPermissionIfNeeded()
+        startOnboarding()
         CheckWorker.schedule(this)
 
         render(repo.loadCached())
@@ -490,6 +503,131 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("取消", null)
             .show()
     }
+
+    // ---------- 权限引导 / 权限管理 ----------
+
+    private fun startOnboarding() {
+        if (prefs.isOnboardingDone()) {
+            requestNotifyPermissionIfNeeded()
+            return
+        }
+        requestNotifyPermission(onResult = { showBatteryDialog() })
+    }
+
+    private fun requestNotifyPermission(onResult: (() -> Unit)? = null) {
+        if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingNotifyResult = onResult
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100
+            )
+        } else {
+            onResult?.invoke()
+        }
+    }
+
+    private var pendingNotifyResult: (() -> Unit)? = null
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 100) {
+            permTick++
+            val next = pendingNotifyResult
+            pendingNotifyResult = null
+            next?.invoke()
+        }
+    }
+
+    private fun notifyGranted(): Boolean =
+        AndroidBuild.VERSION.SDK_INT < AndroidBuild.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun batteryIgnored(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun permissionSummary(tick: Int): PermissionSummary {
+        if (tick < 0) Unit
+        return PermissionSummary(
+            notification = if (notifyGranted()) "已允许" else "未允许，点击申请",
+            background = if (batteryIgnored()) "不受电池优化限制" else "受电池优化限制，点击设置",
+            lock = "按机型手动锁定，点击查看方法"
+        )
+    }
+
+    private fun requestBatteryExemption() {
+        if (batteryIgnored()) {
+            toast("后台运行已不受限制")
+            return
+        }
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (e2: Exception) {
+                toast("无法打开电池优化设置")
+            }
+        }
+    }
+
+    private fun showBatteryDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("允许后台运行")
+            .setMessage("为了让应用定时检查内测版更新并发送通知，需要把电池优化设为「不限制」。")
+            .setPositiveButton("去设置") { _, _ ->
+                requestBatteryExemption()
+                showLockGuideDialog()
+            }
+            .setNegativeButton("稍后") { _, _ -> showLockGuideDialog() }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun showLockGuideDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("锁定后台")
+            .setMessage("在最近任务（多任务）界面，把本应用的卡片下拉或长按选择「锁定」，可防止被系统清理。\n\nColorOS / HyperOS 等系统还可在「应用管理 → 耗电管理」中允许后台活动。")
+            .setPositiveButton("去应用设置") { _, _ ->
+                openAppSettings()
+                prefs.setOnboardingDone()
+                permTick++
+            }
+            .setNegativeButton("知道了") { _, _ ->
+                prefs.setOnboardingDone()
+                permTick++
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun openAppSettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (e: Exception) {
+            toast("无法打开应用设置")
+        }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private fun requestNotifyPermissionIfNeeded() {
         if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {

@@ -93,6 +93,12 @@ class Prefs(context: Context) {
 
     fun getUseProxy(): Boolean = sp.getBoolean("use_proxy", false)
 
+    // ---------- 首次启动引导 ----------
+
+    fun isOnboardingDone(): Boolean = sp.getBoolean("onboarding_done", false)
+
+    fun setOnboardingDone() = sp.edit().putBoolean("onboarding_done", true).apply()
+
     fun setUseProxy(v: Boolean) = sp.edit().putBoolean("use_proxy", v).apply()
 
     // ---------- 构建版本号缓存（按提交哈希，值形如 "2761|3.3.1-32761"） ----------

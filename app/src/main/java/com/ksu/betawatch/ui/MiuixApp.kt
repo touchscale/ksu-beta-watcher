@@ -1,6 +1,8 @@
 package com.ksu.betawatch.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +57,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class PermissionSummary(
+    val notification: String,
+    val background: String,
+    val lock: String
+)
+
 data class SettingsSummary(
     val limit: String,
     val proxy: String,
@@ -73,6 +81,7 @@ fun KsuApp(
     installedSha: String?,
     latestRunId: Long,
     settings: SettingsSummary,
+    permissions: PermissionSummary,
     onTab: (Int) -> Unit,
     onRefresh: () -> Unit,
     onDownload: (Build) -> Unit,
@@ -82,7 +91,10 @@ fun KsuApp(
     onProxy: () -> Unit,
     onToken: () -> Unit,
     onDownloadSettings: () -> Unit,
-    onCheckUpdate: () -> Unit
+    onCheckUpdate: () -> Unit,
+    onNotifyPermission: () -> Unit,
+    onBackgroundPermission: () -> Unit,
+    onLockGuide: () -> Unit
 ) {
     MiuixTheme(
         controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.System) },
@@ -155,7 +167,11 @@ fun KsuApp(
                             )
                         }
                     } else {
-                        SettingsScreen(settings, onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate)
+                        SettingsScreen(
+                            settings, permissions,
+                            onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate,
+                            onNotifyPermission, onBackgroundPermission, onLockGuide
+                        )
                     }
                 }
             }
@@ -260,13 +276,22 @@ private fun BuildCard(
 @Composable
 private fun SettingsScreen(
     s: SettingsSummary,
+    perms: PermissionSummary,
     onLimit: () -> Unit,
     onProxy: () -> Unit,
     onToken: () -> Unit,
     onDownloadSettings: () -> Unit,
-    onCheckUpdate: () -> Unit
+    onCheckUpdate: () -> Unit,
+    onNotifyPermission: () -> Unit,
+    onBackgroundPermission: () -> Unit,
+    onLockGuide: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp)
+    ) {
         SectionCard("通用") {
             SettingRow("拉取条数", s.limit, onLimit)
             HorizontalDivider()
@@ -279,6 +304,14 @@ private fun SettingsScreen(
             SettingRow("下载设置", s.download, onDownloadSettings)
             HorizontalDivider()
             SettingRow("检查更新", s.update, onCheckUpdate)
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionCard("权限") {
+            SettingRow("通知权限", perms.notification, onNotifyPermission)
+            HorizontalDivider()
+            SettingRow("后台运行", perms.background, onBackgroundPermission)
+            HorizontalDivider()
+            SettingRow("锁定后台", perms.lock, onLockGuide)
         }
         Spacer(Modifier.height(20.dp))
         Text(
