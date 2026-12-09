@@ -13,7 +13,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -24,6 +23,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.ksu.betawatch.R
 import com.ksu.betawatch.data.BuildRepository
+import com.ksu.betawatch.data.BuiltInToken
 import com.ksu.betawatch.data.Prefs
 import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
@@ -44,23 +44,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var infoView: TextView
-
-    private val tokenPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val t = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }?.trim()
-                if (!t.isNullOrBlank()) {
-                    repo.setToken(t)
-                    render(repo.loadCached())
-                    Toast.makeText(this, "已使用 gh_token.txt 里的 Token", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "文件内容为空", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                Toast.makeText(this, "读取失败：${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,7 +71,7 @@ class MainActivity : AppCompatActivity() {
         adapter = BuildAdapter(
             onDownload = { b ->
                 val token = repo.getToken()
-                if (token.isBlank()) showTokenDialog(true) else ApkDownloader.handle(this, b, token)
+                if (token.isBlank()) showTokenChoiceDialog() else ApkDownloader.handle(this, b, token)
             },
             onOpen = { b -> openUrl(b.runUrl) }
         )
@@ -223,7 +206,7 @@ class MainActivity : AppCompatActivity() {
     private fun startSelfUpdate(info: UpdateChecker.Info) {
         val token = repo.getToken()
         if (token.isBlank()) {
-            showTokenDialog(true)
+            showTokenChoiceDialog()
             return
         }
         val assetId = info.apkAssetId
@@ -237,17 +220,29 @@ class MainActivity : AppCompatActivity() {
     // ---------- 设置 Token ----------
 
     private fun showTokenChoiceDialog() {
-        val options = arrayOf("使用自带的 Token（gh_token.txt）", "自己设置")
+        val options = arrayOf("使用自带的 Token", "自己设置")
         AlertDialog.Builder(this)
             .setTitle("设置 GitHub Token")
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> tokenPicker.launch(arrayOf("*/*"))
+                    0 -> useBuiltinToken()
                     1 -> showTokenDialog()
                 }
             }
             .setNegativeButton("取消", null)
             .show()
+    }
+
+    /** 使用内置（加密存储）的 Token，直接解密调用。 */
+    private fun useBuiltinToken() {
+        val t = BuiltInToken.get()
+        if (t.isNullOrBlank()) {
+            Toast.makeText(this, "内置 Token 读取失败", Toast.LENGTH_SHORT).show()
+            return
+        }
+        repo.setToken(t)
+        render(repo.loadCached())
+        Toast.makeText(this, "已使用内置 Token", Toast.LENGTH_SHORT).show()
     }
 
     private fun showTokenDialog(promptOnly: Boolean = false) {
