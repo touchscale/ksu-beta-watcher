@@ -22,7 +22,9 @@ data class Build(
     val conclusion: String?,  // success / failure / ...
     val createdAt: Long,      // epoch millis
     val runUrl: String,
-    val changelog: List<CommitEntry> = emptyList()
+    val changelog: List<CommitEntry> = emptyList(),
+    /** 与 KernelSU 管理器「管理器版本」括号内一致，如 "32761-6"；未知为 null。 */
+    val versionTag: String? = null
 ) {
     val versionLabel: String get() = "#ci_$runNumber"
     val isDone: Boolean get() = status == "completed"

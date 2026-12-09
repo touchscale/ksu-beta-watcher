@@ -42,6 +42,7 @@ class BuildAdapter(
 
     inner class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val titleTv: TextView = itemView.findViewById(R.id.tv_title)
+        private val verCodeTv: TextView = itemView.findViewById(R.id.tv_vercode)
         private val branchTv: TextView = itemView.findViewById(R.id.tv_branch)
         private val versionTv: TextView = itemView.findViewById(R.id.tv_version)
         private val dateTv: TextView = itemView.findViewById(R.id.tv_date)
@@ -60,6 +61,7 @@ class BuildAdapter(
                 else -> ""
             }
             titleTv.text = "Manager"
+            verCodeTv.text = b.versionTag?.let { "($it)" } ?: ""
             branchTv.text = "Branch: main"
             versionTv.text = b.versionLabel + tag
             dateTv.text = formatDate(b.createdAt)

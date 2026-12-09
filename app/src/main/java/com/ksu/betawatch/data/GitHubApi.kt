@@ -121,14 +121,70 @@ object GitHubApi {
         return apk ?: throw IOException("产物里没有找到 APK")
     }
 
-    private fun httpGet(url: String, token: String?): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", UA)
-            setRequestProperty("Accept", "application/vnd.github+json")
-            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
-            connectTimeout = 20000
-            readTimeout = 30000
+    /**
+     * 与 KernelSU 管理器「管理器版本」括号内一致的编号：`<versionCode>-<UAPI 版本>`。
+     * versionCode 与 KernelSU 的 build.gradle.kts 相同算法：30000 + 该提交的提交总数；
+     * UAPI 版本取自该提交的 uapi/supercall.h。
+     */
+    fun fetchVersionTag(sha: String, token: String?): String? {
+        if (sha.length < 7) return null
+        val count = try {
+            fetchCommitCount(sha, token)
+        } catch (e: Exception) {
+            return null
         }
+        val uapi = try {
+            fetchUapiVersion(sha, token)
+        } catch (e: Exception) {
+            null
+        }
+        val code = 30000L + count
+        return if (uapi != null) "$code-$uapi" else "$code"
+    }
+
+    /** 该提交上的提交总数：用 commits 列表的 Link rel="last" 页码得到。 */
+    private fun fetchCommitCount(sha: String, token: String?): Long {
+        val conn = openConn("$API/repos/$OWNER/$REPO/commits?sha=$sha&per_page=1", token)
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("GitHub API $code")
+            conn.inputStream.use { it.readBytes() }
+            val link = conn.getHeaderField("Link") ?: return 1L
+            return Regex("""[?&]page=(\d+)>; rel="last"""").find(link)
+                ?.groupValues?.get(1)?.toLongOrNull() ?: 1L
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchUapiVersion(sha: String, token: String?): Int? {
+        val body = httpGet(
+            "$API/repos/$OWNER/$REPO/contents/uapi/supercall.h?ref=$sha",
+            token,
+            "application/vnd.github.raw"
+        )
+        return Regex("""KERNEL_SU_UAPI_VERSION\s*=\s*(\d+)""").find(body)
+            ?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    private fun openConn(
+        url: String,
+        token: String?,
+        accept: String = "application/vnd.github+json"
+    ): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+        setRequestProperty("User-Agent", UA)
+        setRequestProperty("Accept", accept)
+        if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+        connectTimeout = 20000
+        readTimeout = 30000
+    }
+
+    private fun httpGet(
+        url: String,
+        token: String?,
+        accept: String = "application/vnd.github+json"
+    ): String {
+        val conn = openConn(url, token, accept)
         val code = conn.responseCode
         if (code !in 200..299) {
             val err = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(200)

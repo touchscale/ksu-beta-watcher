@@ -18,7 +18,10 @@ class BuildRepository(private val context: Context) {
         data class Error(val message: String) : Result()
     }
 
-    fun loadCached(): List<Build> = prefs.loadBuilds()
+    fun loadCached(): List<Build> = prefs.loadBuilds().map { b ->
+        if (b.versionTag != null) b
+        else b.copy(versionTag = prefs.getVersionTag(b.shaFull))
+    }
 
     fun getToken(): String = prefs.getToken()
 
@@ -54,12 +57,40 @@ class BuildRepository(private val context: Context) {
                 }
                 displayed.add(b.copy(changelog = changelog))
             }
-            prefs.saveBuilds(displayed)
+            val tagged = withVersionTags(displayed, token)
+            prefs.saveBuilds(tagged)
             prefs.setLastCheck(System.currentTimeMillis())
-            checkAndNotify(displayed)
-            Result.Success(displayed)
+            checkAndNotify(tagged)
+            Result.Success(tagged)
         } catch (e: Exception) {
             Result.Error(e.message ?: "网络错误")
+        }
+    }
+
+    /** 为每个构建补上「管理器版本」括号里的编号（如 32761-6），按提交哈希缓存，缺的才联网取。 */
+    private fun withVersionTags(list: List<Build>, token: String?): List<Build> {
+        if (list.isEmpty()) return list
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        return try {
+            val futures = list.map { b ->
+                pool.submit(java.util.concurrent.Callable {
+                    val cached = prefs.getVersionTag(b.shaFull)
+                    if (!cached.isNullOrBlank()) {
+                        b.copy(versionTag = cached)
+                    } else {
+                        val tag = try {
+                            GitHubApi.fetchVersionTag(b.shaFull, token)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (tag != null) prefs.putVersionTag(b.shaFull, tag)
+                        b.copy(versionTag = tag)
+                    }
+                })
+            }
+            futures.map { it.get() }
+        } finally {
+            pool.shutdown()
         }
     }
 

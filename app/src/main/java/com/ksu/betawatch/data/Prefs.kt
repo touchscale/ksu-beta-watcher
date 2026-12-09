@@ -79,6 +79,13 @@ class Prefs(context: Context) {
 
     fun setLastCheck(v: Long) = sp.edit().putLong("last_check", v).apply()
 
+    // ---------- 管理器版本号缓存（按提交哈希，值如 "32761-6"） ----------
+
+    fun getVersionTag(sha: String): String? = sp.getString("vt_$sha", null)
+
+    fun putVersionTag(sha: String, tag: String) =
+        sp.edit().putString("vt_$sha", tag).apply()
+
     fun getLastShownUpdateVersion(): String = sp.getString("last_shown_update_version", "") ?: ""
 
     fun setLastShownUpdateVersion(v: String) = sp.edit().putString("last_shown_update_version", v).apply()
