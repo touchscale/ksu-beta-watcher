@@ -14,7 +14,12 @@ object InstalledKsu {
         val versionCode: Long,
         val sha: String?
     ) {
-        val label: String get() = versionName ?: "-"
+        /** 形如 v3.3.1-32761（版本前缀 + 管理器 versionCode），与内核里看到的编号一致。 */
+        val label: String get() {
+            val vn = versionName ?: return "-"
+            val base = vn.removePrefix("v").removePrefix("V").substringBefore('-')
+            return if (base.isBlank()) vn else "v$base-$versionCode"
+        }
     }
 
     private const val PKG = "me.weishu.kernelsu"
