@@ -185,7 +185,10 @@ private fun HomeScreen(
             ) {
                 Text(
                     text = info,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
