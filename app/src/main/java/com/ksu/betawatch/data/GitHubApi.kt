@@ -89,7 +89,12 @@ object GitHubApi {
     }
 
     /** 下载 artifact zip 并解出其中的 .apk，返回本地 APK 文件。 */
-    fun downloadApk(artifactId: Long, token: String, destDir: File): File {
+    fun downloadApk(
+        artifactId: Long,
+        token: String,
+        destDir: File,
+        onProgress: ((read: Long, total: Long) -> Unit)? = null
+    ): File {
         val url = "$API/repos/$OWNER/$REPO/actions/artifacts/$artifactId/zip"
         val zipFile = File(destDir, "manager-$artifactId.zip")
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -103,7 +108,20 @@ object GitHubApi {
         if (conn.responseCode !in 200..299) {
             throw IOException("APK 产物下载失败 HTTP ${conn.responseCode}")
         }
-        conn.inputStream.use { input -> zipFile.outputStream().use { out -> input.copyTo(out) } }
+        conn.inputStream.use { input ->
+            zipFile.outputStream().use { out ->
+                val total = conn.contentLengthLong
+                val buf = ByteArray(64 * 1024)
+                var read = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    read += n
+                    onProgress?.invoke(read, total)
+                }
+            }
+        }
 
         var apk: File? = null
         ZipInputStream(zipFile.inputStream().buffered()).use { zis ->

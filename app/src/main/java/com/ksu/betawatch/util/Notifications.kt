@@ -81,6 +81,24 @@ object Notifications {
         }
     }
 
+    fun notifyDownloadProgress(context: Context, label: String, percent: Int) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val pct = percent.coerceIn(0, 100)
+        val n = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("正在下载 $label")
+            .setContentText(if (percent < 0) "下载中…" else "$pct%")
+            .setProgress(100, pct, percent < 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1001, n)
+        } catch (_: Exception) {
+        }
+    }
+
     fun notifyDownloadDone(context: Context, label: String) {
         ensureChannels(context)
         if (!canPost(context)) return

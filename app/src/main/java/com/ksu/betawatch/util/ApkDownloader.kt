@@ -14,9 +14,16 @@ import java.net.URL
  */
 object ApkDownloader {
 
-    fun handle(context: Context, build: Build, token: String) {
+    fun handle(
+        context: Context,
+        build: Build,
+        token: String,
+        onProgress: ((Int) -> Unit)? = null,
+        onFinished: ((Boolean, String?) -> Unit)? = null
+    ) {
         if (token.isBlank()) {
             Notifications.notifyError(context, "请先在菜单「设置 GitHub Token」里填入 token")
+            onFinished?.invoke(false, "缺少 GitHub Token")
             return
         }
         Notifications.notifyDownloadStart(context, build.versionLabel)
@@ -29,7 +36,18 @@ object ApkDownloader {
                 }
                 val artifact = GitHubApi.findManagerArtifact(build.runId, token)
                     ?: throw Exception("该构建没有可下载的 manager 产物（可能已过期）")
-                val apk = GitHubApi.downloadApk(artifact.first, token, dir)
+                var lastPct = -2
+                var lastEmit = 0L
+                val apk = GitHubApi.downloadApk(artifact.first, token, dir) { read, total ->
+                    val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
+                        lastPct = pct
+                        lastEmit = now
+                        Notifications.notifyDownloadProgress(context, build.versionLabel, pct)
+                        onProgress?.invoke(pct)
+                    }
+                }
 
                 // 另存一份到公共 Download/<子目录>/
                 val prefs = com.ksu.betawatch.data.Prefs(context)
@@ -43,11 +61,15 @@ object ApkDownloader {
 
                 // 用临时 APK 安装（可靠）。注意：安装器是异步读取的，绝不能在这里立即删除临时文件，
                 // 否则安装器打开时文件已被删，会报“没有文件/读取不到”。
+                Notifications.notifyDownloadProgress(context, build.versionLabel, 100)
+                onProgress?.invoke(100)
                 install(context, apk)
-
                 Notifications.notifyDownloadDone(context, build.versionLabel)
+                onFinished?.invoke(true, null)
             } catch (e: Exception) {
-                Notifications.notifyError(context, "下载失败：${e.message ?: "未知错误"}")
+                val msg = "下载失败：${e.message ?: "未知错误"}"
+                Notifications.notifyError(context, msg)
+                onFinished?.invoke(false, msg)
             }
         }.start()
     }

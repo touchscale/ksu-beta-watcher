@@ -7,10 +7,12 @@ import android.net.Uri
 import android.os.Build as AndroidBuild
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -44,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var infoView: TextView
+    private var downloadDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,10 +73,7 @@ class MainActivity : AppCompatActivity() {
         infoView = findViewById(R.id.info)
 
         adapter = BuildAdapter(
-            onDownload = { b ->
-                val token = repo.getToken()
-                if (token.isBlank()) showTokenChoiceDialog() else ApkDownloader.handle(this, b, token)
-            },
+            onDownload = { b -> startBuildDownload(b) },
             onOpen = { b -> openUrl(b.runUrl) }
         )
         recycler.layoutManager = LinearLayoutManager(this)
@@ -219,6 +219,64 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------- 设置 Token ----------
+
+    /** 下载内测包：弹窗显示百分比进度，同时更新通知栏进度。 */
+    private fun startBuildDownload(b: Build) {
+        val token = repo.getToken()
+        if (token.isBlank()) {
+            showTokenChoiceDialog()
+            return
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = true
+        }
+        val pctView = TextView(this).apply {
+            text = "0%"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, pad / 2, 0, 0)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(bar)
+            addView(pctView)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("正在下载 ${b.versionLabel}")
+            .setView(wrap)
+            .setCancelable(false)
+            .setNegativeButton("隐藏") { d, _ -> d.dismiss() }
+            .create()
+        downloadDialog = dialog
+        dialog.show()
+
+        ApkDownloader.handle(
+            this, b, token,
+            onProgress = { pct ->
+                runOnUiThread {
+                    if (pct < 0) {
+                        bar.isIndeterminate = true
+                        pctView.text = "下载中…"
+                    } else {
+                        bar.isIndeterminate = false
+                        bar.progress = pct
+                        pctView.text = "$pct%"
+                    }
+                }
+            },
+            onFinished = { ok, msg ->
+                runOnUiThread {
+                    downloadDialog?.takeIf { it.isShowing }?.dismiss()
+                    downloadDialog = null
+                    if (!ok) Toast.makeText(this, msg ?: "下载失败", Toast.LENGTH_LONG).show()
+                }
+            }
+        )
+    }
 
     private fun showTokenChoiceDialog() {
         val current = repo.tokenStateLabel()
