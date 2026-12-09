@@ -23,10 +23,11 @@ data class Build(
     val createdAt: Long,      // epoch millis
     val runUrl: String,
     val changelog: List<CommitEntry> = emptyList(),
-    /** 与 KernelSU 管理器「管理器版本」括号内一致，如 "32761-6"；未知为 null。 */
+    val commitCount: Long? = null,   // 该提交上的提交总数（#ci_ 后面的数字）
+    /** 管理器版本号，如 "3.3.1-32761"（tag 版本 + versionCode）；未知为 null。 */
     val versionTag: String? = null
 ) {
-    val versionLabel: String get() = "#ci_$runNumber"
+    val versionLabel: String get() = commitCount?.let { "#ci_$it" } ?: "#ci_$runNumber"
     val isDone: Boolean get() = status == "completed"
     val isSuccess: Boolean get() = conclusion == "success"
 }

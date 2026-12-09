@@ -19,8 +19,20 @@ class BuildRepository(private val context: Context) {
     }
 
     fun loadCached(): List<Build> = prefs.loadBuilds().map { b ->
-        if (b.versionTag != null) b
-        else b.copy(versionTag = prefs.getVersionTag(b.shaFull))
+        if (b.versionTag != null && b.commitCount != null) b
+        else applyMeta(b, prefs.getBuildMeta(b.shaFull))
+    }
+
+    /** 把缓存里的 "提交数|版本号" 应用到构建上（缺什么补什么）。 */
+    private fun applyMeta(b: Build, meta: String?): Build {
+        if (meta.isNullOrBlank()) return b
+        val parts = meta.split('|', limit = 2)
+        val count = parts.getOrNull(0)?.toLongOrNull()
+        val tag = parts.getOrNull(1)?.ifBlank { null }
+        return b.copy(
+            commitCount = b.commitCount ?: count,
+            versionTag = b.versionTag ?: tag
+        )
     }
 
     fun getToken(): String = prefs.getToken()
@@ -74,17 +86,17 @@ class BuildRepository(private val context: Context) {
         return try {
             val futures = list.map { b ->
                 pool.submit(java.util.concurrent.Callable {
-                    val cached = prefs.getVersionTag(b.shaFull)
+                    val cached = prefs.getBuildMeta(b.shaFull)
                     if (!cached.isNullOrBlank()) {
-                        b.copy(versionTag = cached)
+                        applyMeta(b, cached)
                     } else {
-                        val tag = try {
-                            GitHubApi.fetchVersionTag(b.shaFull, token)
+                        val v = try {
+                            GitHubApi.fetchBuildVersion(b.shaFull, token)
                         } catch (e: Exception) {
                             null
                         }
-                        if (tag != null) prefs.putVersionTag(b.shaFull, tag)
-                        b.copy(versionTag = tag)
+                        if (v != null) prefs.putBuildMeta(b.shaFull, "${v.commitCount}|${v.tag.orEmpty()}")
+                        b.copy(commitCount = v?.commitCount, versionTag = v?.tag)
                     }
                 })
             }

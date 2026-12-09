@@ -79,12 +79,12 @@ class Prefs(context: Context) {
 
     fun setLastCheck(v: Long) = sp.edit().putLong("last_check", v).apply()
 
-    // ---------- 管理器版本号缓存（按提交哈希，值如 "32761-6"） ----------
+    // ---------- 构建版本号缓存（按提交哈希，值形如 "2761|3.3.1-32761"） ----------
 
-    fun getVersionTag(sha: String): String? = sp.getString("vt_$sha", null)
+    fun getBuildMeta(sha: String): String? = sp.getString("bm2_$sha", null)
 
-    fun putVersionTag(sha: String, tag: String) =
-        sp.edit().putString("vt_$sha", tag).apply()
+    fun putBuildMeta(sha: String, meta: String) =
+        sp.edit().putString("bm2_$sha", meta).apply()
 
     fun getLastShownUpdateVersion(): String = sp.getString("last_shown_update_version", "") ?: ""
 
@@ -158,6 +158,8 @@ class Prefs(context: Context) {
                     put("createdAt", b.createdAt)
                     put("runUrl", b.runUrl)
                     put("changelog", cl)
+                    put("commitCount", b.commitCount ?: JSONObject.NULL)
+                    put("versionTag", b.versionTag ?: JSONObject.NULL)
                 }
             )
         }
@@ -189,7 +191,9 @@ class Prefs(context: Context) {
                     conclusion = if (o.isNull("conclusion")) null else o.getString("conclusion"),
                     createdAt = o.getLong("createdAt"),
                     runUrl = o.getString("runUrl"),
-                    changelog = cl
+                    changelog = cl,
+                    commitCount = if (o.isNull("commitCount")) null else o.optLong("commitCount"),
+                    versionTag = if (o.isNull("versionTag")) null else o.optString("versionTag").ifBlank { null }
                 )
             }
             out

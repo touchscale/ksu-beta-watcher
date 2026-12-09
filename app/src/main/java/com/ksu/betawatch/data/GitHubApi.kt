@@ -1,6 +1,7 @@
 package com.ksu.betawatch.data
 
 import com.ksu.betawatch.model.Build
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -121,25 +122,57 @@ object GitHubApi {
         return apk ?: throw IOException("产物里没有找到 APK")
     }
 
+    /** 一次构建的版本信息：提交总数 + 展示用版本号（tag 版本 + versionCode，如 3.3.1-32761）。 */
+    data class BuildVersion(val commitCount: Long, val tag: String?)
+
     /**
-     * 与 KernelSU 管理器「管理器版本」括号内一致的编号：`<versionCode>-<UAPI 版本>`。
-     * versionCode 与 KernelSU 的 build.gradle.kts 相同算法：30000 + 该提交的提交总数；
-     * UAPI 版本取自该提交的 uapi/supercall.h。
+     * 版本号规则与 KernelSU 管理器一致：
+     * - `#ci_` 后面用该提交上的提交总数（git rev-list --count HEAD）；
+     * - versionCode = 30000 + 提交总数；
+     * - 版本名前缀取该提交之前最近的 tag（如 v3.3.1 → 3.3.1），最终形如 `3.3.1-32761`。
      */
-    fun fetchVersionTag(sha: String, token: String?): String? {
+    fun fetchBuildVersion(sha: String, token: String?): BuildVersion? {
         if (sha.length < 7) return null
         val count = try {
             fetchCommitCount(sha, token)
         } catch (e: Exception) {
             return null
         }
-        val uapi = try {
-            fetchUapiVersion(sha, token)
+        val base = try {
+            nearestTagVersion(count, token)
         } catch (e: Exception) {
             null
         }
         val code = 30000L + count
-        return if (uapi != null) "$code-$uapi" else "$code"
+        return BuildVersion(count, if (base != null) "$base-$code" else "$code")
+    }
+
+    @Volatile
+    private var tagListCache: List<Pair<String, String>>? = null
+    private val tagCountCache = HashMap<String, Long>()
+
+    /** tags 按 API 返回顺序（新→旧），取提交数不超过该构建的最近一个 tag。 */
+    @Synchronized
+    private fun nearestTagVersion(buildCount: Long, token: String?): String? {
+        val tags = tagListCache ?: fetchTags(token).also { tagListCache = it }
+        for ((name, sha) in tags) {
+            val c = tagCountCache[sha] ?: try {
+                fetchCommitCount(sha, token)
+            } catch (e: Exception) {
+                continue
+            }.also { tagCountCache[sha] = it }
+            if (c <= buildCount) return name.removePrefix("v").removePrefix("V")
+        }
+        return null
+    }
+
+    private fun fetchTags(token: String?): List<Pair<String, String>> {
+        val body = httpGet("$API/repos/$OWNER/$REPO/tags?per_page=100", token)
+        val arr = JSONArray(body)
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            o.getString("name") to o.getJSONObject("commit").getString("sha")
+        }
     }
 
     /** 该提交上的提交总数：用 commits 列表的 Link rel="last" 页码得到。 */
@@ -155,16 +188,6 @@ object GitHubApi {
         } finally {
             conn.disconnect()
         }
-    }
-
-    private fun fetchUapiVersion(sha: String, token: String?): Int? {
-        val body = httpGet(
-            "$API/repos/$OWNER/$REPO/contents/uapi/supercall.h?ref=$sha",
-            token,
-            "application/vnd.github.raw"
-        )
-        return Regex("""KERNEL_SU_UAPI_VERSION\s*=\s*(\d+)""").find(body)
-            ?.groupValues?.get(1)?.toIntOrNull()
     }
 
     private fun openConn(

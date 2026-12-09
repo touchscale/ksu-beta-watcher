@@ -61,7 +61,7 @@ class BuildAdapter(
                 else -> ""
             }
             titleTv.text = "Manager"
-            verCodeTv.text = b.versionTag?.let { "($it)" } ?: ""
+            verCodeTv.text = b.versionTag ?: ""
             branchTv.text = "Branch: main"
             versionTv.text = b.versionLabel + tag
             dateTv.text = formatDate(b.createdAt)
