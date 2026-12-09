@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式：文字用更亮的蓝，日志框改为深色表面 -->
+    <color name="version_text">#64B5F6</color>
+    <color name="changelog_bg">#1A2330</color>
+</resources>
