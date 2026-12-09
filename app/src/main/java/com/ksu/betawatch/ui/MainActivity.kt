@@ -195,16 +195,22 @@ class MainActivity : AppCompatActivity() {
             setTextIsSelectable(true)
         }
         val scroll = ScrollView(this).apply { addView(tv) }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("发现新版本 v${info.latestVersion}")
             .setView(scroll)
-            .setPositiveButton("下载") { _, _ -> startSelfUpdate(info) }
+            .setPositiveButton("下载", null)
             .setNegativeButton("以后再说", null)
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                startSelfUpdate(info, dialog)
+            }
+        }
+        dialog.show()
     }
 
-    /** 检测到新版本后：直接下载 APK 并拉起安装器。 */
-    private fun startSelfUpdate(info: UpdateChecker.Info) {
+    /** 检测到新版本后：下载 APK 并拉起安装器，按钮文字实时显示百分比。 */
+    private fun startSelfUpdate(info: UpdateChecker.Info, dialog: AlertDialog) {
         val token = repo.getToken()
         if (token.isBlank()) {
             showTokenChoiceDialog()
@@ -215,7 +221,25 @@ class MainActivity : AppCompatActivity() {
             openUrl(info.releaseUrl)   // 没有 APK 资产时退回打开 release 页
             return
         }
-        ApkDownloader.downloadSelfUpdateAndInstall(this, assetId, info.latestVersion, token)
+        val btn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val cancelBtn = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        btn.isEnabled = false
+        btn.text = "0%"
+        cancelBtn.text = "隐藏"
+        ApkDownloader.downloadSelfUpdateAndInstall(
+            this, assetId, info.latestVersion, token,
+            onProgress = { pct ->
+                runOnUiThread {
+                    btn.text = if (pct < 0) "下载中…" else "$pct%"
+                }
+            },
+            onFinished = { ok, msg ->
+                runOnUiThread {
+                    dialog.dismiss()
+                    if (!ok) Toast.makeText(this, msg ?: "下载失败", Toast.LENGTH_LONG).show()
+                }
+            }
+        )
     }
 
     // ---------- 设置 Token ----------

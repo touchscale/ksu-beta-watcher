@@ -75,9 +75,17 @@ object ApkDownloader {
     }
 
     /** 下载本应用最新版 APK（来自 release 资产）并拉起安装。 */
-    fun downloadSelfUpdateAndInstall(context: Context, assetId: Long, version: String, token: String) {
+    fun downloadSelfUpdateAndInstall(
+        context: Context,
+        assetId: Long,
+        version: String,
+        token: String,
+        onProgress: ((Int) -> Unit)? = null,
+        onFinished: ((Boolean, String?) -> Unit)? = null
+    ) {
         if (token.isBlank()) {
             Notifications.notifyError(context, "请先在菜单「设置 GitHub Token」里填入 token")
+            onFinished?.invoke(false, "缺少 GitHub Token")
             return
         }
         Notifications.notifyDownloadStart(context, "v$version")
@@ -98,12 +106,39 @@ object ApkDownloader {
                     readTimeout = 180000
                 }
                 if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
-                conn.inputStream.use { input -> apk.outputStream().use { out -> input.copyTo(out) } }
+                var lastPct = -2
+                var lastEmit = 0L
+                conn.inputStream.use { input ->
+                    apk.outputStream().use { out ->
+                        val total = conn.contentLengthLong
+                        val buf = ByteArray(64 * 1024)
+                        var read = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            read += n
+                            val pct = if (total > 0) ((read * 100) / total).toInt().coerceIn(0, 100) else -1
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (pct != lastPct && (pct == 100 || now - lastEmit >= 150)) {
+                                lastPct = pct
+                                lastEmit = now
+                                Notifications.notifyDownloadProgress(context, "v$version", pct)
+                                onProgress?.invoke(pct)
+                            }
+                        }
+                    }
+                }
                 com.ksu.betawatch.data.Prefs(context).setPendingSelfTemp(apk.absolutePath)
+                Notifications.notifyDownloadProgress(context, "v$version", 100)
+                onProgress?.invoke(100)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, "v$version")
+                onFinished?.invoke(true, null)
             } catch (e: Exception) {
-                Notifications.notifyError(context, "下载失败：${e.message ?: "未知错误"}")
+                val msg = "下载失败：${e.message ?: "未知错误"}"
+                Notifications.notifyError(context, msg)
+                onFinished?.invoke(false, msg)
             }
         }.start()
     }
