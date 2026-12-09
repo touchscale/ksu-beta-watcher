@@ -102,7 +102,9 @@
                 android:paddingLeft="2dp"
                 android:paddingRight="2dp"
                 android:text="下载"
-                android:textSize="13sp" />
+                android:textColor="@color/version_text"
+                android:textSize="14sp"
+                style="@style/Widget.Material3.Button.TextButton" />
 
             <Space
                 android:layout_width="6dp"
@@ -110,7 +112,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_copy"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -121,7 +123,8 @@
                 android:paddingLeft="2dp"
                 android:paddingRight="2dp"
                 android:text="复制"
-                android:textSize="13sp" />
+                android:textColor="@color/version_text"
+                android:textSize="14sp" />
 
             <Space
                 android:layout_width="6dp"
@@ -129,7 +132,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_open"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -140,7 +143,8 @@
                 android:paddingLeft="2dp"
                 android:paddingRight="2dp"
                 android:text="打开原文"
-                android:textSize="13sp" />
+                android:textColor="@color/version_text"
+                android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

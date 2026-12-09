@@ -10,4 +10,7 @@
     <color name="nav_stroke">#2B3037</color>
     <color name="nav_selected">#2B3037</color>
     <color name="nav_icon">#E3E5E9</color>
+
+    <color name="status_bg">#1A3825</color>
+    <color name="status_text">#B8F0C6</color>
 </resources>
