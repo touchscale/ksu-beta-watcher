@@ -33,6 +33,7 @@ object ApkDownloader {
 
                 // 另存一份到公共 Download/<子目录>/
                 val prefs = com.ksu.betawatch.data.Prefs(context)
+                prefs.setPendingKsuTemp(apk.absolutePath)
                 val subdir = prefs.getDownloadSubdir()
                 val fileName = build.versionTag?.takeIf { it.isNotBlank() }
                     ?.let { "KernelSU-$it.apk" }
@@ -61,6 +62,9 @@ object ApkDownloader {
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
+                dir.listFiles()?.forEach { f ->
+                    if (f.name.startsWith("KSUBetaWatcher-") && f.name.endsWith(".apk")) f.delete()
+                }
                 val apk = File(dir, "KSUBetaWatcher-v$version.apk")
                 val url = "https://api.github.com/repos/touchscale/ksu-beta-watcher/releases/assets/$assetId"
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -73,6 +77,7 @@ object ApkDownloader {
                 }
                 if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
                 conn.inputStream.use { input -> apk.outputStream().use { out -> input.copyTo(out) } }
+                com.ksu.betawatch.data.Prefs(context).setPendingSelfTemp(apk.absolutePath)
                 install(context, apk)
                 Notifications.notifyDownloadDone(context, "v$version")
             } catch (e: Exception) {

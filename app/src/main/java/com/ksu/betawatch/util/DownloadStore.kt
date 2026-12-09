@@ -1,6 +1,7 @@
 package com.ksu.betawatch.util
 
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -50,6 +51,40 @@ object DownloadStore {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** 本应用更新包安装完成后，删除 Download/<subdir>/ 下残留的 KSUBetaWatcher-*.apk。 */
+    fun deleteAppUpdateFiles(context: Context, subdir: String): Int {
+        val sub = subdir.trim().trim('/').ifBlank { "KSU" }
+        var deleted = 0
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val cols = arrayOf(MediaStore.MediaColumns._ID)
+                val sel = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+                val args = arrayOf("Download/$sub/%", "KSUBetaWatcher-%.apk")
+                resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, sel, args, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val uri = ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)
+                        )
+                        if (resolver.delete(uri, null, null) > 0) deleted++
+                    }
+                }
+            } else {
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), sub
+                )
+                dir.listFiles()?.forEach { f ->
+                    if (f.name.startsWith("KSUBetaWatcher-") && f.name.endsWith(".apk", true)) {
+                        if (f.delete()) deleted++
+                    }
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return deleted
     }
 
     fun delete(context: Context, uri: Uri?): Boolean {

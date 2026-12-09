@@ -46,6 +46,9 @@
                     android:scheme="package"
                     android:path="me.weishu.kernelsu" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
     </application>
 

@@ -115,6 +115,16 @@ class Prefs(context: Context) {
 
     fun setLastApkUri(v: String) = sp.edit().putString("last_apk_uri", v).apply()
 
+    // ---------- 安装完成后待删除的临时安装包 ----------
+
+    fun getPendingKsuTemp(): String = sp.getString("pending_ksu_temp", "") ?: ""
+
+    fun setPendingKsuTemp(v: String) = sp.edit().putString("pending_ksu_temp", v).apply()
+
+    fun getPendingSelfTemp(): String = sp.getString("pending_self_temp", "") ?: ""
+
+    fun setPendingSelfTemp(v: String) = sp.edit().putString("pending_self_temp", v).apply()
+
     // ---------- 翻译缓存 ----------
 
     private fun transMap(): MutableMap<String, String> {
