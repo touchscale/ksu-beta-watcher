@@ -4,6 +4,7 @@ import android.content.Context
 import com.astraisland.sdk.BuiltinSymbol
 import com.astraisland.sdk.Capsule
 import com.astraisland.sdk.CapsuleTrailing
+import com.astraisland.sdk.DismissPolicy
 import com.astraisland.sdk.IslandActivity
 import com.astraisland.sdk.IslandCallback
 import com.astraisland.sdk.IslandClient
@@ -153,6 +154,8 @@ object AstraIslandReporter {
         val card = builder.build()
         return IslandActivity.Builder(ACTIVITY_ID, capsule, card)
             .setAccentColor(0xFF1565C0.toInt())
+            // 一直保留到下载结束，避免我们这边主动让内容消失
+            .setDismissPolicy(DismissPolicy.untilEnded())
             .build()
     }
 }

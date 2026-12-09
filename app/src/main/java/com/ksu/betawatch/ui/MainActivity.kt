@@ -92,7 +92,8 @@ class MainActivity : AppCompatActivity() {
                 onCheckUpdate = { doCheckUpdate(manual = true) },
                 onNotifyPermission = { requestNotifyPermission() },
                 onBackgroundPermission = { requestBatteryExemption() },
-                onLockGuide = { showLockGuideDialog() }
+                onLockGuide = { showLockGuideDialog() },
+                onIslandTip = { showIslandTipDialog() }
             )
         }
 
@@ -561,7 +562,8 @@ class MainActivity : AppCompatActivity() {
         return PermissionSummary(
             notification = if (notifyGranted()) "已允许" else "未允许，点击申请",
             background = if (batteryIgnored()) "不受电池优化限制" else "受电池优化限制，点击设置",
-            lock = "按机型手动锁定，点击查看方法"
+            lock = "按机型手动锁定，点击查看方法",
+            island = "展开后自动收回由星流设置控制，点击查看"
         )
     }
 
@@ -613,6 +615,30 @@ class MainActivity : AppCompatActivity() {
                 permTick++
             }
             .setCancelable(false)
+            .show()
+    }
+
+    private fun showIslandTipDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("星河岛展开与收起")
+            .setMessage(
+                "星河岛在卡片展开后自动收回，是由星流·星河岛自己的设置控制的：" +
+                    "请在星流里关闭「停留后收起」和「长时间未操作时收起」。\n\n" +
+                    "系统流体云的展开/收起由系统控制，第三方应用无法修改。"
+            )
+            .setPositiveButton("打开星流") { _, _ ->
+                val intent = packageManager.getLaunchIntentForPackage("com.astraflow.tool")
+                if (intent != null) {
+                    try {
+                        startActivity(intent)
+                    } catch (e: Exception) {
+                        toast("无法打开星流")
+                    }
+                } else {
+                    toast("未安装星流")
+                }
+            }
+            .setNegativeButton("知道了", null)
             .show()
     }
 

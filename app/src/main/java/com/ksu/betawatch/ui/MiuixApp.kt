@@ -60,7 +60,8 @@ import java.util.Locale
 data class PermissionSummary(
     val notification: String,
     val background: String,
-    val lock: String
+    val lock: String,
+    val island: String
 )
 
 data class SettingsSummary(
@@ -94,7 +95,8 @@ fun KsuApp(
     onCheckUpdate: () -> Unit,
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
-    onLockGuide: () -> Unit
+    onLockGuide: () -> Unit,
+    onIslandTip: () -> Unit
 ) {
     MiuixTheme(
         controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.System) },
@@ -170,7 +172,7 @@ fun KsuApp(
                         SettingsScreen(
                             settings, permissions,
                             onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate,
-                            onNotifyPermission, onBackgroundPermission, onLockGuide
+                            onNotifyPermission, onBackgroundPermission, onLockGuide, onIslandTip
                         )
                     }
                 }
@@ -284,7 +286,8 @@ private fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
-    onLockGuide: () -> Unit
+    onLockGuide: () -> Unit,
+    onIslandTip: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -312,6 +315,8 @@ private fun SettingsScreen(
             SettingRow("后台运行", perms.background, onBackgroundPermission)
             HorizontalDivider()
             SettingRow("锁定后台", perms.lock, onLockGuide)
+            HorizontalDivider()
+            SettingRow("星河岛展开", perms.island, onIslandTip)
         }
         Spacer(Modifier.height(20.dp))
         Text(
