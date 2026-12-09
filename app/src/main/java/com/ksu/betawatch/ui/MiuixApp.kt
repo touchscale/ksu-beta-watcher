@@ -185,10 +185,10 @@ private fun HomeScreen(
             ) {
                 Text(
                     text = info,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     softWrap = false
                 )
