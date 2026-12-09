@@ -23,6 +23,10 @@ object ApkDownloader {
         Thread {
             try {
                 val dir = File(context.getExternalFilesDir(null), "apks").apply { mkdirs() }
+                // 清理上次下载残留的临时 APK（公共 Download 里那份不动）
+                dir.listFiles()?.forEach { f ->
+                    if (f.name.startsWith("KernelSU-") && f.name.endsWith(".apk")) f.delete()
+                }
                 val artifact = GitHubApi.findManagerArtifact(build.runId, token)
                     ?: throw Exception("该构建没有可下载的 manager 产物（可能已过期）")
                 val apk = GitHubApi.downloadApk(artifact.first, token, dir)
@@ -34,9 +38,9 @@ object ApkDownloader {
                 val savedUri = DownloadStore.saveToDownloads(context, subdir, fileName, apk.inputStream())
                 if (savedUri != null) prefs.setLastApkUri(savedUri.toString())
 
-                // 用临时 APK 安装（可靠），装完删除临时那份；公共 Download 那份保留
+                // 用临时 APK 安装（可靠）。注意：安装器是异步读取的，绝不能在这里立即删除临时文件，
+                // 否则安装器打开时文件已被删，会报“没有文件/读取不到”。
                 install(context, apk)
-                apk.delete()
 
                 Notifications.notifyDownloadDone(context, build.versionLabel)
             } catch (e: Exception) {
