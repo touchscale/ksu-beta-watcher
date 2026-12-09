@@ -111,11 +111,27 @@ class MainActivity : AppCompatActivity() {
     private fun selectTab(index: Int) {
         screenHome.visibility = if (index == 0) View.VISIBLE else View.GONE
         screenSettings.visibility = if (index == 1) View.VISIBLE else View.GONE
-        navHome.setBackgroundResource(if (index == 0) R.drawable.bg_nav_selected else 0)
-        navSettings.setBackgroundResource(if (index == 1) R.drawable.bg_nav_selected else 0)
-        navHome.alpha = if (index == 0) 1f else 0.55f
-        navSettings.alpha = if (index == 1) 1f else 0.55f
+        val selectedColor = ContextCompat.getColor(this, R.color.primary)
+        val normalColor = ContextCompat.getColor(this, R.color.nav_icon)
+        styleNavItem(index == 0, R.id.nav_home_icon, R.id.nav_home_text, selectedColor, normalColor)
+        styleNavItem(index == 1, R.id.nav_settings_icon, R.id.nav_settings_text, selectedColor, normalColor)
         if (index == 1) updateSettingsSummaries()
+    }
+
+    private fun styleNavItem(
+        selected: Boolean,
+        iconId: Int,
+        textId: Int,
+        selectedColor: Int,
+        normalColor: Int
+    ) {
+        val icon = findViewById<android.widget.ImageView>(iconId)
+        val text = findViewById<TextView>(textId)
+        val color = if (selected) selectedColor else normalColor
+        icon.setColorFilter(color)
+        icon.alpha = if (selected) 1f else 0.65f
+        text.setTextColor(color)
+        text.alpha = if (selected) 1f else 0.65f
     }
 
     private fun setupSettings() {
@@ -200,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             !InstalledKsu.matches(latest.sha, inst.sha)
         ) "  ·  ⬆ 有更新" else ""
         val tokenState = repo.tokenStateLabel()
-        infoView.text = "$installedStr  ·  $latestStr$updateHint  ·  $tokenState"
+        infoView.text = "$installedStr\n$latestStr$updateHint  ·  $tokenState"
     }
 
     private fun openUrl(url: String) {
