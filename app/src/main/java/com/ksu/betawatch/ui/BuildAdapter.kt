@@ -46,7 +46,6 @@ class BuildAdapter(
         private val versionTv: TextView = itemView.findViewById(R.id.tv_version)
         private val dateTv: TextView = itemView.findViewById(R.id.tv_date)
         private val changelogTv: TextView = itemView.findViewById(R.id.tv_changelog)
-        private val zhTv: TextView = itemView.findViewById(R.id.tv_zh)
         private val downloadBtn: TextView = itemView.findViewById(R.id.btn_download)
         private val copyBtn: TextView = itemView.findViewById(R.id.btn_copy)
         private val openBtn: TextView = itemView.findViewById(R.id.btn_open)
@@ -69,13 +68,9 @@ class BuildAdapter(
             changelogTv.text = if (b.changelog.isEmpty()) {
                 "（无更新日志）"
             } else {
-                b.changelog.joinToString("\n") { it.enLine }
-            }
-            if (b.changelog.isEmpty()) {
-                zhTv.visibility = View.GONE
-            } else {
-                zhTv.visibility = View.VISIBLE
-                zhTv.text = b.changelog.joinToString("\n") { it.zhLine }
+                val en = b.changelog.joinToString("\n") { it.enLine }
+                val zh = b.changelog.joinToString("\n") { it.zhLine }
+                "$en\n\n$zh"
             }
 
             downloadBtn.isEnabled = b.isSuccess
