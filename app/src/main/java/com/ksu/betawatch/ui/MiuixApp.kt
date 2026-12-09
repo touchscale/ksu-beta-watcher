@@ -188,10 +188,9 @@ private fun HomeScreen(
                     modifier = Modifier.padding(16.dp),
                     color = Color(0xFF1F5C33),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     maxLines = 1,
-                    softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    softWrap = false
                 )
             }
         }
