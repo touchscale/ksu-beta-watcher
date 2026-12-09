@@ -56,19 +56,38 @@ jobs:
             -PksKeyPassword="${{ secrets.KEY_PASSWORD }}" \
             --no-daemon
 
-      - name: Build changelog
+      - name: Build bilingual changelog
         id: notes
         run: |
-          prev=$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)
-          if [ -n "$prev" ]; then
-            log=$(git log "${prev}..HEAD" --pretty=format:'- %s (%h)' 2>/dev/null || true)
-          else
-            log=$(git log --pretty=format:'- %s (%h)' 2>/dev/null | head -40 || true)
-          fi
-          if [ -z "$log" ]; then log='- 本次构建无代码提交变更'; fi
-          echo "changelog<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "$log" >> "$GITHUB_OUTPUT"
-          echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import subprocess, json, urllib.request, urllib.parse
+
+          def sh(cmd):
+              return subprocess.run(cmd, capture_output=True, text=True, shell=True).stdout.strip()
+
+          prev = sh("git describe --tags --abbrev=0 HEAD 2>/dev/null")
+          rng = f"{prev}..HEAD" if prev else "HEAD"
+          msgs = [m for m in sh(f"git log {rng} --pretty=format:%s").split("\n") if m.strip()][:20]
+          if not msgs:
+              msgs = ["No code changes"]
+
+          def tr(t):
+              try:
+                  q = urllib.parse.quote(t)
+                  url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en%7Czh-CN"
+                  d = json.load(urllib.request.urlopen(url, timeout=15))
+                  z = (d.get("responseData") or {}).get("translatedText") or ""
+                  return z if z.strip() else t
+              except Exception:
+                  return t
+
+          zh = [f"{i+1}. {tr(m)}" for i, m in enumerate(msgs)]
+          en = [f"{i+1}. {m}" for i, m in enumerate(msgs)]
+          body = "### 中文\n" + "\n".join(zh) + "\n\n### English\n" + "\n".join(en)
+          print("changelog<<CHANGELOG_EOF")
+          print(body)
+          print("CHANGELOG_EOF")
+          PY
 
       - name: Create Release
         if: github.ref == 'refs/heads/main'

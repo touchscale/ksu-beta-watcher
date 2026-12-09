@@ -10,6 +10,13 @@ import java.net.URLEncoder
 
 /**
  * 检查本应用自身在 GitHub 上的新版本（对比当前安装版本），并生成中英文更新日志。
+ *
+ * release body 约定格式（新）：
+ *   ### 中文
+ *   1. xxx
+ *   ### English
+ *   1. yyy
+ * 兼容旧的纯英文 "- xxx" 列表（运行时翻译成中文兜底）。
  */
 object UpdateChecker {
 
@@ -52,25 +59,61 @@ object UpdateChecker {
         val latestVer = latest.name.removePrefix("v").ifBlank { latest.tag.removePrefix("build-") }
         if (compareVersion(latestVer, curVer) <= 0) return Result.NoUpdate
 
+        // 取所有比当前版本新的发布，按时间从旧到新，聚合日志
+        val newer = releases
+            .filter { compareVersion(it.name.removePrefix("v"), curVer) > 0 }
+            .reversed()
+
+        val entries = ArrayList<Entry>()
+        for (r in newer) {
+            val (zh, en) = parseBody(r.body)
+            val n = maxOf(zh.size, en.size)
+            for (i in 0 until n) {
+                val e = en.getOrElse(i) { "" }
+                val z = zh.getOrElse(i) { e }
+                if (e.isNotBlank() || z.isNotBlank()) {
+                    entries.add(Entry(en = e.ifBlank { z }, zh = z.ifBlank { e }))
+                }
+                if (entries.size >= 30) break
+            }
+            if (entries.size >= 30) break
+        }
+        return Result.Update(Info(latestVer, curVer, entries, latest.url))
+    }
+
+    /** 解析 release body 为 (中文列表, 英文列表)。 */
+    private fun parseBody(body: String): Pair<List<String>, List<String>> {
+        val zh = ArrayList<String>()
         val en = ArrayList<String>()
-        for (r in releases) {
-            val ver = r.name.removePrefix("v")
-            if (compareVersion(ver, curVer) > 0) {
-                for (line in r.body.split("\n")) {
-                    val t = line.trim()
-                    if (t.startsWith("- ")) {
-                        val e = t.substring(2).trim()
-                        if (e.isNotEmpty() && en.size < 20) en.add(e)
-                    }
+
+        val hasMarkers = body.contains("### 中文") || body.contains("### 英文") || body.contains("### English")
+        if (hasMarkers) {
+            var section = ""
+            for (raw in body.split("\n")) {
+                val t = raw.trim()
+                if (t.startsWith("### 中文") || t.startsWith("### 英文")) { section = "zh"; continue }
+                if (t.startsWith("### English")) { section = "en"; continue }
+                if (t.startsWith("###")) { section = ""; continue }
+                val m = Regex("""^\d+\.\s+(.*)$""").find(t) ?: continue
+                val item = m.groupValues[1].trim()
+                if (item.isEmpty()) continue
+                when (section) {
+                    "zh" -> zh.add(item)
+                    "en" -> en.add(item)
                 }
             }
+        } else {
+            // 旧格式：纯英文 "- xxx" 列表
+            for (raw in body.split("\n")) {
+                val t = raw.trim()
+                if (t.startsWith("- ")) {
+                    val e = t.substring(2).trim()
+                    if (e.isNotEmpty()) en.add(e)
+                }
+            }
+            for (e in en) zh.add(translate(e) ?: e)
         }
-        val zh = ArrayList<String>(en.size)
-        for (i in en.indices) {
-            zh.add(if (i < 10) (translate(en[i]) ?: en[i]) else en[i])
-        }
-        val entries = en.indices.map { Entry(en[it], zh[it]) }
-        return Result.Update(Info(latestVer, curVer, entries, latest.url))
+        return zh to en
     }
 
     private fun fetchReleases(token: String?): List<Rel> {
