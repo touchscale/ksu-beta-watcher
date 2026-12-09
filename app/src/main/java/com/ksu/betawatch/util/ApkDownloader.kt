@@ -34,7 +34,9 @@ object ApkDownloader {
                 // 另存一份到公共 Download/<子目录>/
                 val prefs = com.ksu.betawatch.data.Prefs(context)
                 val subdir = prefs.getDownloadSubdir()
-                val fileName = "KernelSU-ci${build.runNumber}-${build.sha}.apk"
+                val fileName = build.versionTag?.takeIf { it.isNotBlank() }
+                    ?.let { "KernelSU-$it.apk" }
+                    ?: "KernelSU-ci${build.commitCount ?: build.runNumber}-${build.sha}.apk"
                 val savedUri = DownloadStore.saveToDownloads(context, subdir, fileName, apk.inputStream())
                 if (savedUri != null) prefs.setLastApkUri(savedUri.toString())
 
