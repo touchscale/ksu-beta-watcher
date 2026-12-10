@@ -86,8 +86,10 @@ object ApkDownloader {
                     Notifications.notifyDownloadSuppressed(context, build.versionLabel)
                 }
                 onProgress?.invoke(100)
-                install(context, apk, build.versionLabel)
-                if (!isAppForeground(context)) {
+                if (isAppForeground(context)) {
+                    install(context, apk, build.versionLabel)
+                } else {
+                    // 后台只发安装提示，避免和自动会话同时弹两次授权
                     Notifications.notifyInstallReady(context, apk.absolutePath, build.versionLabel)
                 }
                 Notifications.notifyDownloadDone(context, build.versionLabel)
@@ -192,8 +194,9 @@ object ApkDownloader {
                     Notifications.notifyDownloadSuppressed(context, "v$version")
                 }
                 onProgress?.invoke(100)
-                install(context, apk, "v$version")
-                if (!isAppForeground(context)) {
+                if (isAppForeground(context)) {
+                    install(context, apk, "v$version")
+                } else {
                     Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
                 }
                 Notifications.notifyDownloadDone(context, "v$version")
