@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                 builds = buildsState,
                 info = infoState,
                 tab = tabState,
+                version = currentVersionName(),
                 refreshing = refreshing,
                 installedSha = installedSha,
                 latestRunId = latestRunId,
@@ -113,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     private fun settingsSummary(tick: Int): SettingsSummary {
         if (tick < 0) Unit
         return SettingsSummary(
+            version = currentVersionName(),
             limit = "首页最多显示 ${prefs.getBuildLimit()} 条",
             proxy = if (prefs.getUseProxy()) "已开启 · ${DownloadProxy.BASE}" else "未开启（直连 GitHub）",
             monitor = if (prefs.isMonitorEnabled()) {

@@ -1,7 +1,10 @@
 package com.ksu.betawatch.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,14 +23,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ksu.betawatch.R
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.InstalledKsu
 import top.yukonga.miuix.kmp.basic.Card
@@ -49,6 +60,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -67,6 +79,7 @@ data class PermissionSummary(
 )
 
 data class SettingsSummary(
+    val version: String,
     val limit: String,
     val monitor: String,
     val proxy: String,
@@ -81,6 +94,7 @@ fun KsuApp(
     builds: List<Build>,
     info: String,
     tab: Int,
+    version: String,
     refreshing: Boolean,
     installedSha: String?,
     latestRunId: Long,
@@ -105,6 +119,10 @@ fun KsuApp(
     MiuixTheme(
         controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.System) },
         content = {
+            var showAbout by remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showAbout) {
+                AboutScreen(version = version, onBack = { showAbout = false })
+            } else {
             val backdrop = rememberLayerBackdrop()
             val scrollBehavior = MiuixScrollBehavior()
             val glass = isRuntimeShaderSupported()
@@ -183,11 +201,12 @@ fun KsuApp(
                     } else {
                         SettingsScreen(
                             settings, permissions,
-                            onLimit, onProxy, onMonitor, onToken, onDownloadSettings, onCheckUpdate,
+                            onLimit, onProxy, onMonitor, { showAbout = true }, onToken, onDownloadSettings, onCheckUpdate,
                             onNotifyPermission, onBackgroundPermission, onLockGuide, onIslandTip
                         )
                     }
                 }
+            }
             }
         }
     )
@@ -320,6 +339,7 @@ private fun SettingsScreen(
     onLimit: () -> Unit,
     onProxy: () -> Unit,
     onMonitor: () -> Unit,
+    onAbout: () -> Unit,
     onToken: () -> Unit,
     onDownloadSettings: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -358,6 +378,10 @@ private fun SettingsScreen(
             SettingRow("锁定后台", perms.lock, onLockGuide)
             HorizontalDivider()
             SettingRow("星河岛展开", perms.island, onIslandTip)
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionCard("关于") {
+            SettingRow("关于", "版本 v${s.version}", onAbout)
         }
         Spacer(Modifier.height(20.dp))
         Text(
@@ -418,4 +442,62 @@ private fun changelogText(b: Build): String {
 private fun formatDate(ts: Long): String {
     if (ts <= 0L) return ""
     return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ts))
+}
+
+@Composable
+private fun AboutScreen(version: String, onBack: () -> Unit) {
+    val uri = LocalUriHandler.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFDE7F4), Color(0xFFE9E4FF), Color(0xFFD8D4FF))
+                )
+            )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                contentDescription = "返回",
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable(onClick = onBack)
+                    .padding(8.dp),
+                tint = Color(0xFF1B1B1B)
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher),
+                contentDescription = "应用图标",
+                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp))
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "KSU 内测版监控",
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF6A1B9A)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "v$version",
+                fontSize = 15.sp,
+                color = Color(0xFF6B6B6B)
+            )
+        }
+        Spacer(Modifier.height(96.dp))
+        Card(modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
+            SettingRow("在 GitHub 查看源码", "touchscale/ksu-beta-watcher") {
+                uri.openUri("https://github.com/touchscale/ksu-beta-watcher")
+            }
+        }
+    }
 }
