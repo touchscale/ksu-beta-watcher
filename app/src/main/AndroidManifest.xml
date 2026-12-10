@@ -29,10 +29,6 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".util.InstallResultReceiver"
-            android:exported="false" />
-
         <service
             android:name=".util.MonitorService"
             android:exported="false"
@@ -42,6 +38,13 @@
             android:name=".util.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:name=".ui.InstallResultActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.KSUBeta.Install" />
 
         <activity
             android:name=".ui.InstallActivity"

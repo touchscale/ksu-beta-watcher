@@ -4,16 +4,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import com.ksu.betawatch.ui.InstallResultActivity
 import java.io.File
 
 /**
  * 通过 PackageInstaller 会话安装 APK。
- * 这种方式在应用处于后台时也能弹出系统安装确认界面，
- * 不受 Android 10+ 后台启动 Activity 限制的影响。
+ * 会话回调交给 InstallResultActivity（前台 Activity），
+ * 这样“允许来自此来源安装”确认之后，系统安装界面能在前台正常拉起。
  */
 object ApkInstaller {
-
-    const val ACTION_INSTALL_RESULT = "com.ksu.betawatch.INSTALL_RESULT"
 
     fun install(context: Context, apk: File, fallback: () -> Unit) {
         try {
@@ -30,9 +29,9 @@ object ApkInstaller {
                         session.fsync(out)
                     }
                 }
-                val resultIntent = Intent(context, InstallResultReceiver::class.java)
-                    .setAction(ACTION_INSTALL_RESULT)
-                val pending = PendingIntent.getBroadcast(
+                val resultIntent = Intent(context, InstallResultActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val pending = PendingIntent.getActivity(
                     context,
                     sessionId,
                     resultIntent,
