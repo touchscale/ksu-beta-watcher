@@ -93,6 +93,16 @@ class Prefs(context: Context) {
 
     fun getUseProxy(): Boolean = sp.getBoolean("use_proxy", false)
 
+    // ---------- 常驻后台监控 ----------
+
+    fun isMonitorEnabled(): Boolean = sp.getBoolean("monitor_enabled", false)
+
+    fun setMonitorEnabled(v: Boolean) = sp.edit().putBoolean("monitor_enabled", v).apply()
+
+    fun getMonitorInterval(): Int = sp.getInt("monitor_interval", 15).coerceIn(5, 60)
+
+    fun setMonitorInterval(v: Int) = sp.edit().putInt("monitor_interval", v.coerceIn(5, 60)).apply()
+
     // ---------- 首次启动引导 ----------
 
     fun isOnboardingDone(): Boolean = sp.getBoolean("onboarding_done", false)

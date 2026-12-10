@@ -30,6 +30,11 @@
         </activity>
 
         <service
+            android:name=".util.MonitorService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".util.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

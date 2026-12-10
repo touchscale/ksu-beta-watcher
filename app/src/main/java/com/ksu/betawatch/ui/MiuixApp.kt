@@ -68,6 +68,7 @@ data class PermissionSummary(
 
 data class SettingsSummary(
     val limit: String,
+    val monitor: String,
     val proxy: String,
     val token: String,
     val download: String,
@@ -92,6 +93,7 @@ fun KsuApp(
     onOpen: (Build) -> Unit,
     onLimit: () -> Unit,
     onProxy: () -> Unit,
+    onMonitor: () -> Unit,
     onToken: () -> Unit,
     onDownloadSettings: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -181,7 +183,7 @@ fun KsuApp(
                     } else {
                         SettingsScreen(
                             settings, permissions,
-                            onLimit, onProxy, onToken, onDownloadSettings, onCheckUpdate,
+                            onLimit, onProxy, onMonitor, onToken, onDownloadSettings, onCheckUpdate,
                             onNotifyPermission, onBackgroundPermission, onLockGuide, onIslandTip
                         )
                     }
@@ -317,6 +319,7 @@ private fun SettingsScreen(
     perms: PermissionSummary,
     onLimit: () -> Unit,
     onProxy: () -> Unit,
+    onMonitor: () -> Unit,
     onToken: () -> Unit,
     onDownloadSettings: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -335,6 +338,8 @@ private fun SettingsScreen(
             SettingRow("拉取条数", s.limit, onLimit)
             HorizontalDivider()
             SettingRow("下载代理", s.proxy, onProxy)
+            HorizontalDivider()
+            SettingRow("后台刷新", s.monitor, onMonitor)
         }
         Spacer(Modifier.height(14.dp))
         SectionCard("下载") {

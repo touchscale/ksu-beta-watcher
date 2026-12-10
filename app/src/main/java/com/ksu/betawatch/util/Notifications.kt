@@ -20,6 +20,7 @@ object Notifications {
 
     private const val CHANNEL_BUILD = "ksu_build"
     private const val CHANNEL_DOWNLOAD = "ksu_download"
+    private const val CHANNEL_MONITOR = "ksu_monitor"
 
     fun ensureChannels(context: Context) {
         if (AndroidBuild.VERSION.SDK_INT < AndroidBuild.VERSION_CODES.O) return
@@ -30,6 +31,9 @@ object Notifications {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_DOWNLOAD, "下载状态", NotificationManager.IMPORTANCE_LOW)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_MONITOR, "后台监控", NotificationManager.IMPORTANCE_LOW)
+        )
     }
 
     private fun canPost(context: Context): Boolean {
@@ -39,6 +43,18 @@ object Notifications {
             ) == PackageManager.PERMISSION_GRANTED
         }
         return true
+    }
+
+    fun buildMonitorNotification(context: Context, minutes: Int): Notification {
+        ensureChannels(context)
+        return NotificationCompat.Builder(context, CHANNEL_MONITOR)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("KSU 内测版监控 · 后台监控中")
+            .setContentText("每 $minutes 分钟检查一次更新")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build()
     }
 
     fun notifyNewBuild(context: Context, build: Build) {

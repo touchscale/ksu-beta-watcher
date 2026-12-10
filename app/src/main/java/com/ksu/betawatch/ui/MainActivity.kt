@@ -39,6 +39,7 @@ import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.AstraIslandReporter
 import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
+import com.ksu.betawatch.util.MonitorService
 import com.ksu.betawatch.util.Notifications
 import com.ksu.betawatch.worker.CheckWorker
 
@@ -87,6 +88,7 @@ class MainActivity : AppCompatActivity() {
                 onOpen = { openUrl(it.runUrl) },
                 onLimit = { showBuildLimitDialog() },
                 onProxy = { showProxyDialog() },
+                onMonitor = { showMonitorDialog() },
                 onToken = { showTokenChoiceDialog() },
                 onDownloadSettings = { showDownloadSettingsDialog() },
                 onCheckUpdate = { doCheckUpdate(manual = true) },
@@ -98,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         startOnboarding()
+        if (prefs.isMonitorEnabled()) MonitorService.start(this)
         AstraIslandReporter.prepare(this)
         CheckWorker.schedule(this)
 
@@ -112,6 +115,11 @@ class MainActivity : AppCompatActivity() {
         return SettingsSummary(
             limit = "首页最多显示 ${prefs.getBuildLimit()} 条",
             proxy = if (prefs.getUseProxy()) "已开启 · ${DownloadProxy.BASE}" else "未开启（直连 GitHub）",
+            monitor = if (prefs.isMonitorEnabled()) {
+                "常驻监控 · 每 ${prefs.getMonitorInterval()} 分钟"
+            } else {
+                "关闭（仅系统调度）"
+            },
             token = repo.tokenStateLabel(),
             download = "Download/${prefs.getDownloadSubdir()} · 安装后删除：${
                 if (prefs.getDeleteAfterInstall()) "开" else "关"
@@ -473,6 +481,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 下载代理开关：开启后内测包与自身更新走 gh.dpik.top。 */
+    /** 后台刷新：常驻前台服务 + 自定义间隔。 */
+    private fun showMonitorDialog() {
+        val p = Prefs(this)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val cb = CheckBox(this).apply {
+            text = "启用常驻后台监控（显示常驻通知）"
+            isChecked = p.isMonitorEnabled()
+        }
+        val input = EditText(this).apply {
+            setText(p.getMonitorInterval().toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "5-60"
+            setSelectAllOnFocus(true)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(cb)
+            addView(TextView(this@MainActivity).apply {
+                text = "检查间隔（分钟，5~60）"
+                textSize = 13f
+                setPadding(0, pad / 2, 0, 0)
+            })
+            addView(input)
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("后台刷新")
+            .setView(wrap)
+            .setPositiveButton("保存", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val raw = input.text.toString().trim()
+                val n = raw.toIntOrNull()
+                if (n == null || n < 5 || n > 60) {
+                    input.error = "请输入 5~60 的整数"
+                    return@setOnClickListener
+                }
+                p.setMonitorInterval(n)
+                p.setMonitorEnabled(cb.isChecked)
+                if (cb.isChecked) MonitorService.start(this) else MonitorService.stop(this)
+                settingsTick++
+                dlg.dismiss()
+                Toast.makeText(this, if (cb.isChecked) "已开启后台监控" else "已关闭后台监控", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dlg.show()
+    }
+
     private fun showProxyDialog() {
         val p = Prefs(this)
         val pad = (16 * resources.displayMetrics.density).toInt()
