@@ -99,9 +99,9 @@ class Prefs(context: Context) {
 
     fun setMonitorEnabled(v: Boolean) = sp.edit().putBoolean("monitor_enabled", v).apply()
 
-    fun getMonitorInterval(): Int = sp.getInt("monitor_interval", 15).coerceIn(5, 60)
+    fun getMonitorInterval(): Int = sp.getInt("monitor_interval", 15).coerceIn(1, 60)
 
-    fun setMonitorInterval(v: Int) = sp.edit().putInt("monitor_interval", v.coerceIn(5, 60)).apply()
+    fun setMonitorInterval(v: Int) = sp.edit().putInt("monitor_interval", v.coerceIn(1, 60)).apply()
 
     // ---------- 首次启动引导 ----------
 

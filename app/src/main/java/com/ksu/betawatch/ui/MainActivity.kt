@@ -492,7 +492,7 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             setText(p.getMonitorInterval().toString())
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "5-60"
+            hint = "1-60"
             setSelectAllOnFocus(true)
         }
         val wrap = LinearLayout(this).apply {
@@ -500,7 +500,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, 0)
             addView(cb)
             addView(TextView(this@MainActivity).apply {
-                text = "检查间隔（分钟，5~60）"
+                text = "检查间隔（分钟，1~60；越短越耗电）"
                 textSize = 13f
                 setPadding(0, pad / 2, 0, 0)
             })
@@ -516,8 +516,8 @@ class MainActivity : AppCompatActivity() {
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val raw = input.text.toString().trim()
                 val n = raw.toIntOrNull()
-                if (n == null || n < 5 || n > 60) {
-                    input.error = "请输入 5~60 的整数"
+                if (n == null || n < 1 || n > 60) {
+                    input.error = "请输入 1~60 的整数"
                     return@setOnClickListener
                 }
                 p.setMonitorInterval(n)
