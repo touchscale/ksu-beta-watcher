@@ -14,7 +14,7 @@ import java.io.File
  */
 object ApkInstaller {
 
-    fun install(context: Context, apk: File, fallback: () -> Unit) {
+    fun install(context: Context, apk: File, label: String, fallback: () -> Unit) {
         try {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
@@ -30,6 +30,7 @@ object ApkInstaller {
                     }
                 }
                 val resultIntent = Intent(context, InstallResultActivity::class.java)
+                    .putExtra(InstallResultActivity.EXTRA_LABEL, label)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 val pending = PendingIntent.getActivity(
                     context,

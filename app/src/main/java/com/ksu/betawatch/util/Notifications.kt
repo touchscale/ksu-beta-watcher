@@ -56,6 +56,7 @@ object Notifications {
         if (!canPost(context)) return
         val intent = android.content.Intent(context, InstallActivity::class.java)
             .putExtra(InstallActivity.EXTRA_APK_PATH, apkPath)
+            .putExtra(InstallActivity.EXTRA_LABEL, label)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = android.app.PendingIntent.getActivity(
             context,
@@ -68,6 +69,24 @@ object Notifications {
             .setContentTitle("下载完成，点击安装")
             .setContentText(label)
             .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1003, n)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** 安装结果通知，避免安装完成后没有任何反馈。 */
+    fun notifyInstallResult(context: Context, label: String, success: Boolean, message: String?) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_INSTALL)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(if (success) "安装完成" else "安装失败")
+            .setContentText(
+                if (success) "$label 已安装" else (message ?: "$label 安装失败")
+            )
             .setAutoCancel(true)
             .build()
         try {

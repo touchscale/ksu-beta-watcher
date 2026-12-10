@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
+import com.ksu.betawatch.util.Notifications
 
 /**
  * PackageInstaller 会话回调页。
@@ -50,20 +51,29 @@ class InstallResultActivity : Activity() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 cancelInstallNotification()
+                Notifications.notifyInstallResult(this, label(), true, null)
                 finish()
             }
             else -> {
                 val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                Toast.makeText(this, "安装失败：${msg ?: status}", Toast.LENGTH_LONG).show()
+                cancelInstallNotification()
+                Notifications.notifyInstallResult(this, label(), false, "安装失败：${msg ?: status}")
                 finish()
             }
         }
     }
+
+    private fun label(): String =
+        intent?.getStringExtra(EXTRA_LABEL).orEmpty().ifBlank { "安装包" }
 
     private fun cancelInstallNotification() {
         try {
             NotificationManagerCompat.from(this).cancel(1003)
         } catch (_: Exception) {
         }
+    }
+
+    companion object {
+        const val EXTRA_LABEL = "label"
     }
 }

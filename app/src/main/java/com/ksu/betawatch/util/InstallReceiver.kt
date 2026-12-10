@@ -27,6 +27,7 @@ class InstallReceiver : BroadcastReceiver() {
                 prefs.setPendingSelfTemp("")
                 cleanTempDir(context, "KSUBetaWatcher-")
                 DownloadStore.deleteAppUpdateFiles(context, prefs.getDownloadSubdir())
+                Notifications.notifyInstallResult(context, "KSUBetaWatcher", true, null)
             }
 
             Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REPLACED -> {

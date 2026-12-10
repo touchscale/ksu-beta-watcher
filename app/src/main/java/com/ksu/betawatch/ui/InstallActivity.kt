@@ -25,11 +25,13 @@ class InstallActivity : Activity() {
             finish()
             return
         }
-        ApkDownloader.install(this, apk)
+        val label = intent?.getStringExtra(EXTRA_LABEL).orEmpty().ifBlank { "安装包" }
+        ApkDownloader.install(this, apk, label)
         finish()
     }
 
     companion object {
         const val EXTRA_APK_PATH = "apk_path"
+        const val EXTRA_LABEL = "label"
     }
 }

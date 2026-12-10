@@ -86,7 +86,7 @@ object ApkDownloader {
                     Notifications.notifyDownloadSuppressed(context, build.versionLabel)
                 }
                 onProgress?.invoke(100)
-                install(context, apk)
+                install(context, apk, build.versionLabel)
                 if (!isAppForeground(context)) {
                     Notifications.notifyInstallReady(context, apk.absolutePath, build.versionLabel)
                 }
@@ -192,7 +192,7 @@ object ApkDownloader {
                     Notifications.notifyDownloadSuppressed(context, "v$version")
                 }
                 onProgress?.invoke(100)
-                install(context, apk)
+                install(context, apk, "v$version")
                 if (!isAppForeground(context)) {
                     Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
                 }
@@ -220,9 +220,9 @@ object ApkDownloader {
         }
     }
 
-    fun install(context: Context, file: File) {
+    fun install(context: Context, file: File, label: String) {
         // 优先用 PackageInstaller 会话：后台下载完成也能拉起系统安装确认
-        ApkInstaller.install(context, file) {
+        ApkInstaller.install(context, file, label) {
             val uri = FileProvider.getUriForFile(
                 context, "${context.packageName}.fileprovider", file
             )
