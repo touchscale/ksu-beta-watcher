@@ -29,6 +29,10 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".util.InstallResultReceiver"
+            android:exported="false" />
+
         <service
             android:name=".util.MonitorService"
             android:exported="false"
