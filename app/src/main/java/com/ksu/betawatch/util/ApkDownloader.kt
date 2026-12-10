@@ -194,12 +194,8 @@ object ApkDownloader {
                     Notifications.notifyDownloadSuppressed(context, "v$version")
                 }
                 onProgress?.invoke(100)
-                if (isAppForeground(context)) {
-                    install(context, apk, "v$version")
-                } else {
-                    Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
-                }
-                Notifications.notifyDownloadDone(context, "v$version")
+                // 自身更新固定走「下载完成，点击安装」通知，避免覆盖安装时进程被杀导致安装界面丢失
+                Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
                 AstraIslandReporter.finish(context, "v$version", true)
                 onFinished?.invoke(true, null)
             } catch (e: Exception) {

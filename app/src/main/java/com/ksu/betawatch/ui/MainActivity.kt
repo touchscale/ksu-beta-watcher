@@ -286,7 +286,11 @@ class MainActivity : AppCompatActivity() {
             onFinished = { ok, msg ->
                 runOnUiThread {
                     dialog.dismiss()
-                    if (!ok) Toast.makeText(this, msg ?: "下载失败", Toast.LENGTH_LONG).show()
+                    if (!ok) {
+                        Toast.makeText(this, msg ?: "下载失败", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this, "下载完成，请点击通知安装", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         )
