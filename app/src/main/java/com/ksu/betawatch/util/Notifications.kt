@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ksu.betawatch.R
 import com.ksu.betawatch.model.Build
+import com.ksu.betawatch.ui.InstallActivity
 import com.ksu.betawatch.ui.MainActivity
 
 object Notifications {
@@ -21,6 +22,7 @@ object Notifications {
     private const val CHANNEL_BUILD = "ksu_build"
     private const val CHANNEL_DOWNLOAD = "ksu_download"
     private const val CHANNEL_MONITOR = "ksu_monitor"
+    private const val CHANNEL_INSTALL = "ksu_install"
 
     fun ensureChannels(context: Context) {
         if (AndroidBuild.VERSION.SDK_INT < AndroidBuild.VERSION_CODES.O) return
@@ -34,6 +36,9 @@ object Notifications {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_MONITOR, "后台监控", NotificationManager.IMPORTANCE_LOW)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_INSTALL, "安装提示", NotificationManager.IMPORTANCE_HIGH)
+        )
     }
 
     private fun canPost(context: Context): Boolean {
@@ -43,6 +48,32 @@ object Notifications {
             ) == PackageManager.PERMISSION_GRANTED
         }
         return true
+    }
+
+    /** 后台下载完成后的安装提示，点击后由前台界面拉起安装器。 */
+    fun notifyInstallReady(context: Context, apkPath: String, label: String) {
+        ensureChannels(context)
+        if (!canPost(context)) return
+        val intent = android.content.Intent(context, InstallActivity::class.java)
+            .putExtra(InstallActivity.EXTRA_APK_PATH, apkPath)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = android.app.PendingIntent.getActivity(
+            context,
+            1003,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL_INSTALL)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("下载完成，点击安装")
+            .setContentText(label)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(1003, n)
+        } catch (_: Exception) {
+        }
     }
 
     fun buildMonitorNotification(context: Context, minutes: Int): Notification {

@@ -16,6 +16,10 @@ import java.io.File
  */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        try {
+            androidx.core.app.NotificationManagerCompat.from(context).cancel(1003)
+        } catch (_: Exception) {
+        }
         val prefs = Prefs(context)
         when (intent.action) {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {

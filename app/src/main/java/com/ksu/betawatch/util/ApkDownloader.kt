@@ -87,6 +87,9 @@ object ApkDownloader {
                 }
                 onProgress?.invoke(100)
                 install(context, apk)
+                if (!isAppForeground(context)) {
+                    Notifications.notifyInstallReady(context, apk.absolutePath, build.versionLabel)
+                }
                 Notifications.notifyDownloadDone(context, build.versionLabel)
                 AstraIslandReporter.finish(context, build.versionLabel, true)
                 onFinished?.invoke(true, null)
@@ -190,6 +193,9 @@ object ApkDownloader {
                 }
                 onProgress?.invoke(100)
                 install(context, apk)
+                if (!isAppForeground(context)) {
+                    Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
+                }
                 Notifications.notifyDownloadDone(context, "v$version")
                 AstraIslandReporter.finish(context, "v$version", true)
                 onFinished?.invoke(true, null)
@@ -204,7 +210,17 @@ object ApkDownloader {
         }.start()
     }
 
-    private fun install(context: Context, file: File) {
+    private fun isAppForeground(context: Context): Boolean {
+        return try {
+            val info = android.app.ActivityManager.RunningAppProcessInfo()
+            android.app.ActivityManager.getMyMemoryState(info)
+            info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun install(context: Context, file: File) {
         // 优先用 PackageInstaller 会话：后台下载完成也能拉起系统安装确认
         ApkInstaller.install(context, file) {
             val uri = FileProvider.getUriForFile(
