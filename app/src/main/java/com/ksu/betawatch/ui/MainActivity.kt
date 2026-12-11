@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build as AndroidBuild
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
@@ -57,11 +59,29 @@ class MainActivity : AppCompatActivity() {
     private var installedSha by mutableStateOf<String?>(null)
     private var latestRunId by mutableLongStateOf(0L)
     private var permTick by mutableIntStateOf(0)
+
+    private val autoRefreshHandler = Handler(Looper.getMainLooper())
+    private val autoRefreshTask = object : Runnable {
+        override fun run() {
+            if (!refreshing) refresh(silent = true)
+            autoRefreshHandler.postDelayed(this, 60_000L)
+        }
+    }
     private var settingsTick by mutableIntStateOf(0)
 
     override fun onResume() {
         super.onResume()
         permTick++
+        autoRefreshHandler.removeCallbacks(autoRefreshTask)
+        autoRefreshHandler.postDelayed(autoRefreshTask, 60_000L)
+        if (!refreshing && System.currentTimeMillis() - prefs.getLastCheck() > 60_000L) {
+            refresh(silent = true)
+        }
+    }
+
+    override fun onPause() {
+        autoRefreshHandler.removeCallbacks(autoRefreshTask)
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,7 +153,8 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun refresh() {
+    private fun refresh(silent: Boolean = false) {
+        if (refreshing) return
         refreshing = true
         Thread {
             val result = repo.refresh()
@@ -142,10 +163,11 @@ class MainActivity : AppCompatActivity() {
                 when (result) {
                     is BuildRepository.Result.Success -> {
                         render(result.builds)
-                        Toast.makeText(this, "已更新", Toast.LENGTH_SHORT).show()
+                        if (!silent) Toast.makeText(this, "已更新", Toast.LENGTH_SHORT).show()
                     }
-                    is BuildRepository.Result.Error ->
-                        Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+                    is BuildRepository.Result.Error -> {
+                        if (!silent) Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }.start()
