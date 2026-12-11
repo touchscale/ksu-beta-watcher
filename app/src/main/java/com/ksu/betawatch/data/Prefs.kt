@@ -93,6 +93,12 @@ class Prefs(context: Context) {
 
     fun getUseProxy(): Boolean = sp.getBoolean("use_proxy", false)
 
+    // ---------- Root 保活 ----------
+
+    fun isRootKeepAlive(): Boolean = sp.getBoolean("root_keepalive", false)
+
+    fun setRootKeepAlive(v: Boolean) = sp.edit().putBoolean("root_keepalive", v).apply()
+
     // ---------- 常驻后台监控 ----------
 
     fun isMonitorEnabled(): Boolean = sp.getBoolean("monitor_enabled", true)

@@ -41,6 +41,7 @@ import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.AstraIslandReporter
 import com.ksu.betawatch.util.AlarmScheduler
 import com.ksu.betawatch.util.AutoStartHelper
+import com.ksu.betawatch.util.RootKeepAlive
 import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.MonitorService
@@ -118,6 +119,7 @@ class MainActivity : AppCompatActivity() {
                 onNotifyPermission = { requestNotifyPermission() },
                 onBackgroundPermission = { requestBatteryExemption() },
                 onAutoStart = { showAutoStartDialog(onboarding = false) },
+                onRootKeepAlive = { showRootKeepAliveDialog() },
                 onLockGuide = { showLockGuideDialog() },
                 onIslandTip = { showIslandTipDialog() }
             )
@@ -658,6 +660,7 @@ class MainActivity : AppCompatActivity() {
             notification = if (notifyGranted()) "已允许" else "未允许，点击申请",
             background = if (batteryIgnored()) "不受电池优化限制" else "受电池优化限制，点击设置",
             autostart = "按机型手动允许，点击前往设置",
+            root = if (prefs.isRootKeepAlive()) "已优化（Root）" else "未开启，可一键优化",
             lock = "按机型手动锁定，点击查看方法",
             island = "展开后自动收回由星流设置控制，点击查看"
         )
@@ -714,6 +717,64 @@ class MainActivity : AppCompatActivity() {
                 if (onboarding) showLockGuideDialog()
             }
             .setCancelable(!onboarding)
+            .show()
+    }
+
+    private fun showRootKeepAliveDialog() {
+        if (!RootKeepAlive.isRootAvailable()) {
+            AlertDialog.Builder(this)
+                .setTitle("Root 保活")
+                .setMessage("未检测到可用的 Root（su）。请先在 KernelSU/Magisk 中授予本应用 Root 权限。")
+                .setPositiveButton("知道了", null)
+                .show()
+            return
+        }
+        val cb = CheckBox(this).apply {
+            text = "写入开机脚本（/data/adb/service.d，重启后仍生效）"
+            isChecked = prefs.isRootKeepAlive()
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "将执行：Doze 白名单、允许后台运行/后台启动、退出待机分桶、补通知权限。"
+                textSize = 13f
+            })
+            addView(cb)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Root 保活")
+            .setView(wrap)
+            .setPositiveButton("一键优化") { _, _ ->
+                Thread {
+                    val err = RootKeepAlive.apply(cb.isChecked)
+                    prefs.setRootKeepAlive(err == null)
+                    runOnUiThread {
+                        permTick++
+                        Toast.makeText(
+                            this,
+                            if (err == null) "已应用 Root 保活优化" else "部分命令失败：$err",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }.start()
+            }
+            .setNeutralButton("撤销") { _, _ ->
+                Thread {
+                    val err = RootKeepAlive.revert()
+                    prefs.setRootKeepAlive(false)
+                    runOnUiThread {
+                        permTick++
+                        Toast.makeText(
+                            this,
+                            if (err == null) "已撤销 Root 保活优化" else "撤销时出错：$err",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }.start()
+            }
+            .setNegativeButton("取消", null)
             .show()
     }
 

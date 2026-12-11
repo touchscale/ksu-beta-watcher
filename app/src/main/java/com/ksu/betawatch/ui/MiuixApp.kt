@@ -75,6 +75,7 @@ data class PermissionSummary(
     val notification: String,
     val background: String,
     val autostart: String,
+    val root: String,
     val lock: String,
     val island: String
 )
@@ -115,6 +116,7 @@ fun KsuApp(
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
     onAutoStart: () -> Unit,
+    onRootKeepAlive: () -> Unit,
     onLockGuide: () -> Unit,
     onIslandTip: () -> Unit
 ) {
@@ -204,7 +206,8 @@ fun KsuApp(
                         SettingsScreen(
                             settings, permissions,
                             onLimit, onProxy, onMonitor, { showAbout = true }, onToken, onDownloadSettings, onCheckUpdate,
-                            onNotifyPermission, onBackgroundPermission, onAutoStart, onLockGuide, onIslandTip
+                            onNotifyPermission, onBackgroundPermission, onAutoStart,
+                            onRootKeepAlive, onLockGuide, onIslandTip
                         )
                     }
                 }
@@ -348,6 +351,7 @@ private fun SettingsScreen(
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
     onAutoStart: () -> Unit,
+    onRootKeepAlive: () -> Unit,
     onLockGuide: () -> Unit,
     onIslandTip: () -> Unit
 ) {
@@ -379,6 +383,8 @@ private fun SettingsScreen(
             SettingRow("后台运行", perms.background, onBackgroundPermission)
             HorizontalDivider()
             SettingRow("自启动", perms.autostart, onAutoStart)
+            HorizontalDivider()
+            SettingRow("Root 保活", perms.root, onRootKeepAlive)
             HorizontalDivider()
             SettingRow("锁定后台", perms.lock, onLockGuide)
             HorizontalDivider()
