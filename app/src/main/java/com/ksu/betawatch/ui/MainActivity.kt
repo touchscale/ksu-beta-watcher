@@ -37,6 +37,7 @@ import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.AstraIslandReporter
+import com.ksu.betawatch.util.AutoStartHelper
 import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
 import com.ksu.betawatch.util.MonitorService
@@ -95,6 +96,7 @@ class MainActivity : AppCompatActivity() {
                 onCheckUpdate = { doCheckUpdate(manual = true) },
                 onNotifyPermission = { requestNotifyPermission() },
                 onBackgroundPermission = { requestBatteryExemption() },
+                onAutoStart = { showAutoStartDialog(onboarding = false) },
                 onLockGuide = { showLockGuideDialog() },
                 onIslandTip = { showIslandTipDialog() }
             )
@@ -626,6 +628,7 @@ class MainActivity : AppCompatActivity() {
         return PermissionSummary(
             notification = if (notifyGranted()) "已允许" else "未允许，点击申请",
             background = if (batteryIgnored()) "不受电池优化限制" else "受电池优化限制，点击设置",
+            autostart = "按机型手动允许，点击前往设置",
             lock = "按机型手动锁定，点击查看方法",
             island = "展开后自动收回由星流设置控制，点击查看"
         )
@@ -658,10 +661,30 @@ class MainActivity : AppCompatActivity() {
             .setMessage("为了让应用定时检查内测版更新并发送通知，需要把电池优化设为「不限制」。")
             .setPositiveButton("去设置") { _, _ ->
                 requestBatteryExemption()
-                showLockGuideDialog()
+                showAutoStartDialog(onboarding = true)
             }
-            .setNegativeButton("稍后") { _, _ -> showLockGuideDialog() }
+            .setNegativeButton("稍后") { _, _ -> showAutoStartDialog(onboarding = true) }
             .setCancelable(false)
+            .show()
+    }
+
+    private fun showAutoStartDialog(onboarding: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle("允许自启动")
+            .setMessage(
+                "请在系统的「自启动 / 后台启动管理」里允许本应用，否则重启后可能无法自动检查内测更新。\n\n" +
+                    "不同机型入口不同，点「去设置」会尽量直接打开对应页面。"
+            )
+            .setPositiveButton("去设置") { _, _ ->
+                if (!AutoStartHelper.open(this)) {
+                    toast("未找到自启动设置页，请在系统设置中手动允许")
+                }
+                if (onboarding) showLockGuideDialog()
+            }
+            .setNegativeButton("稍后") { _, _ ->
+                if (onboarding) showLockGuideDialog()
+            }
+            .setCancelable(!onboarding)
             .show()
     }
 

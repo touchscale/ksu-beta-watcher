@@ -55,6 +55,19 @@ class MonitorService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // 用户从最近任务划掉应用后，尽量重新拉起常驻监控
+        if (Prefs(this).isMonitorEnabled()) {
+            try {
+                ContextCompat.startForegroundService(
+                    this, Intent(this, MonitorService::class.java)
+                )
+            } catch (_: Exception) {
+            }
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         super.onDestroy()

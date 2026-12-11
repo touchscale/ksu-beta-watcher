@@ -74,6 +74,7 @@ import java.util.Locale
 data class PermissionSummary(
     val notification: String,
     val background: String,
+    val autostart: String,
     val lock: String,
     val island: String
 )
@@ -113,6 +114,7 @@ fun KsuApp(
     onCheckUpdate: () -> Unit,
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
+    onAutoStart: () -> Unit,
     onLockGuide: () -> Unit,
     onIslandTip: () -> Unit
 ) {
@@ -202,7 +204,7 @@ fun KsuApp(
                         SettingsScreen(
                             settings, permissions,
                             onLimit, onProxy, onMonitor, { showAbout = true }, onToken, onDownloadSettings, onCheckUpdate,
-                            onNotifyPermission, onBackgroundPermission, onLockGuide, onIslandTip
+                            onNotifyPermission, onBackgroundPermission, onAutoStart, onLockGuide, onIslandTip
                         )
                     }
                 }
@@ -345,6 +347,7 @@ private fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onNotifyPermission: () -> Unit,
     onBackgroundPermission: () -> Unit,
+    onAutoStart: () -> Unit,
     onLockGuide: () -> Unit,
     onIslandTip: () -> Unit
 ) {
@@ -374,6 +377,8 @@ private fun SettingsScreen(
             SettingRow("通知权限", perms.notification, onNotifyPermission)
             HorizontalDivider()
             SettingRow("后台运行", perms.background, onBackgroundPermission)
+            HorizontalDivider()
+            SettingRow("自启动", perms.autostart, onAutoStart)
             HorizontalDivider()
             SettingRow("锁定后台", perms.lock, onLockGuide)
             HorizontalDivider()
