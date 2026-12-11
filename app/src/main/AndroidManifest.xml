@@ -31,6 +31,10 @@
         </activity>
 
         <receiver
+            android:name=".util.CheckReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".util.BootReceiver"
             android:exported="true">
             <intent-filter>

@@ -14,8 +14,10 @@ class BootReceiver : BroadcastReceiver() {
             CheckWorker.schedule(context)
         } catch (_: Exception) {
         }
-        if (Prefs(context).isMonitorEnabled()) {
+        val prefs = Prefs(context)
+        if (prefs.isMonitorEnabled()) {
             MonitorService.start(context)
+            AlarmScheduler.schedule(context, prefs.getMonitorInterval())
         }
     }
 }

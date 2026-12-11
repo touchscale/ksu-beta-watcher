@@ -95,11 +95,11 @@ class Prefs(context: Context) {
 
     // ---------- 常驻后台监控 ----------
 
-    fun isMonitorEnabled(): Boolean = sp.getBoolean("monitor_enabled", false)
+    fun isMonitorEnabled(): Boolean = sp.getBoolean("monitor_enabled", true)
 
     fun setMonitorEnabled(v: Boolean) = sp.edit().putBoolean("monitor_enabled", v).apply()
 
-    fun getMonitorInterval(): Int = sp.getInt("monitor_interval", 15).coerceIn(1, 60)
+    fun getMonitorInterval(): Int = sp.getInt("monitor_interval", 5).coerceIn(1, 60)
 
     fun setMonitorInterval(v: Int) = sp.edit().putInt("monitor_interval", v.coerceIn(1, 60)).apply()
 

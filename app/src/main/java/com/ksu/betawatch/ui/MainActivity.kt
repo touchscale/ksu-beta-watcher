@@ -39,6 +39,7 @@ import com.ksu.betawatch.data.UpdateChecker
 import com.ksu.betawatch.model.Build
 import com.ksu.betawatch.util.ApkDownloader
 import com.ksu.betawatch.util.AstraIslandReporter
+import com.ksu.betawatch.util.AlarmScheduler
 import com.ksu.betawatch.util.AutoStartHelper
 import com.ksu.betawatch.util.DownloadProxy
 import com.ksu.betawatch.util.InstalledKsu
@@ -552,7 +553,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 p.setMonitorInterval(n)
                 p.setMonitorEnabled(cb.isChecked)
-                if (cb.isChecked) MonitorService.start(this) else MonitorService.stop(this)
+                if (cb.isChecked) {
+                    MonitorService.start(this)
+                    AlarmScheduler.schedule(this, n)
+                } else {
+                    MonitorService.stop(this)
+                    AlarmScheduler.cancel(this)
+                }
                 settingsTick++
                 dlg.dismiss()
                 Toast.makeText(this, if (cb.isChecked) "已开启后台监控" else "已关闭后台监控", Toast.LENGTH_SHORT).show()

@@ -8,7 +8,6 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.ksu.betawatch.data.BuildRepository
 import com.ksu.betawatch.data.Prefs
 
 /**
@@ -17,41 +16,24 @@ import com.ksu.betawatch.data.Prefs
  */
 class MonitorService : Service() {
 
-    private val handler = Handler(Looper.getMainLooper())
-    private var intervalMin = 15
-    private var loopStarted = false
-
-    private val tick = object : Runnable {
-        override fun run() {
-            loopStarted = true
-            Thread {
-                try {
-                    BuildRepository(applicationContext).refresh()
-                } catch (_: Throwable) {
-                }
-            }.start()
-            handler.postDelayed(this, intervalMin * 60_000L)
-        }
-    }
+    private var intervalMin = 5
 
     override fun onCreate() {
         super.onCreate()
         intervalMin = Prefs(this).getMonitorInterval()
         startForeground(NOTIFICATION_ID, Notifications.buildMonitorNotification(this, intervalMin))
+        AlarmScheduler.schedule(this, intervalMin)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val newInterval = Prefs(this).getMonitorInterval()
-        if (!loopStarted || newInterval != intervalMin) {
-            intervalMin = newInterval
-            try {
-                NotificationManagerCompat.from(this)
-                    .notify(NOTIFICATION_ID, Notifications.buildMonitorNotification(this, intervalMin))
-            } catch (_: Exception) {
-            }
-            handler.removeCallbacks(tick)
-            handler.post(tick)
+        intervalMin = newInterval
+        try {
+            NotificationManagerCompat.from(this)
+                .notify(NOTIFICATION_ID, Notifications.buildMonitorNotification(this, intervalMin))
+        } catch (_: Exception) {
         }
+        AlarmScheduler.schedule(this, intervalMin)
         return START_STICKY
     }
 
@@ -69,7 +51,6 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(tick)
         super.onDestroy()
     }
 
