@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.ksu.betawatch.data.BuildRepository
 import com.ksu.betawatch.data.Prefs
 
 /**
@@ -17,12 +18,26 @@ import com.ksu.betawatch.data.Prefs
 class MonitorService : Service() {
 
     private var intervalMin = 5
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val tick = object : Runnable {
+        override fun run() {
+            Thread {
+                try {
+                    BuildRepository(applicationContext).refresh()
+                } catch (_: Throwable) {
+                }
+            }.start()
+            handler.postDelayed(this, intervalMin * 60_000L)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         intervalMin = Prefs(this).getMonitorInterval()
         startForeground(NOTIFICATION_ID, Notifications.buildMonitorNotification(this, intervalMin))
         AlarmScheduler.schedule(this, intervalMin)
+        handler.post(tick)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -34,6 +49,8 @@ class MonitorService : Service() {
         } catch (_: Exception) {
         }
         AlarmScheduler.schedule(this, intervalMin)
+        handler.removeCallbacks(tick)
+        handler.post(tick)
         return START_STICKY
     }
 
@@ -51,6 +68,7 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(tick)
         super.onDestroy()
     }
 

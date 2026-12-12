@@ -16,7 +16,10 @@ object AlarmScheduler {
         val pending = pendingIntent(context)
         val triggerAt = System.currentTimeMillis() + minutes.coerceIn(1, 60) * 60_000L
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+            if (canExact) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             } else {
                 am.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
