@@ -52,14 +52,14 @@ class InstallResultActivity : Activity() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 cancelInstallNotification()
-                AstraIslandReporter.dismiss(this)
+                AstraIslandReporter.showResult(this, label(), true, null)
                 Notifications.notifyInstallResult(this, label(), true, null)
                 finish()
             }
             else -> {
                 val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 cancelInstallNotification()
-                AstraIslandReporter.dismiss(this)
+                AstraIslandReporter.showResult(this, label(), false, msg)
                 Notifications.notifyInstallResult(this, label(), false, "安装失败：${msg ?: status}")
                 finish()
             }

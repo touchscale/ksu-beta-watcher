@@ -10,6 +10,7 @@ import com.astraisland.sdk.DismissPolicy
 import com.astraisland.sdk.IslandActivity
 import com.astraisland.sdk.IslandCallback
 import com.astraisland.sdk.IslandClient
+import com.astraisland.sdk.GenericCard
 import com.astraisland.sdk.IslandImage
 import com.astraisland.sdk.Outro
 import com.astraisland.sdk.Priority
@@ -129,6 +130,31 @@ object AstraIslandReporter {
                     .setAccentColor(0xFF1565C0.toInt())
                     .setOpenIntent(pending)
                     .setDismissPolicy(DismissPolicy.afterMillis(15 * 60_000L))
+                    .build()
+                c.update(activity)
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
+    /** 安装结果：在岛上显示成功/失败卡片，约 8 秒后自动收起。 */
+    fun showResult(context: Context, label: String, success: Boolean, message: String?) {
+        Thread {
+            try {
+                val c = client ?: return@Thread
+                if (!c.isReady) return@Thread
+                val symbol = if (success) BuiltinSymbol.CHECK else BuiltinSymbol.CLOSE
+                val capsule = Capsule.Builder(IslandImage.symbol(symbol))
+                    .setTrailing(CapsuleTrailing.text(if (success) "已完成" else "失败"))
+                    .build()
+                val card = GenericCard.Builder(if (success) "安装完成" else "安装失败")
+                    .setSubtitle(label)
+                    .setBody(message ?: if (success) "$label 已安装" else "请检查安装器或重试")
+                    .setImage(IslandImage.symbol(symbol))
+                    .build()
+                val activity = IslandActivity.Builder(ACTIVITY_ID, capsule, card)
+                    .setPriority(Priority.HIGH)
+                    .setDismissPolicy(DismissPolicy.afterMillis(8_000L))
                     .build()
                 c.update(activity)
             } catch (_: Throwable) {

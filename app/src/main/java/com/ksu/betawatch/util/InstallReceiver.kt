@@ -17,10 +17,6 @@ import java.io.File
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = Prefs(context)
-        try {
-            AstraIslandReporter.dismiss(context)
-        } catch (_: Exception) {
-        }
         when (intent.action) {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 deleteTemp(prefs.getPendingSelfTemp())
@@ -29,6 +25,10 @@ class InstallReceiver : BroadcastReceiver() {
                 DownloadStore.deleteAppUpdateFiles(context, prefs.getDownloadSubdir())
                 try {
                     androidx.core.app.NotificationManagerCompat.from(context).cancel(1003)
+                } catch (_: Exception) {
+                }
+                try {
+                    AstraIslandReporter.showResult(context, "KSUBetaWatcher", true, null)
                 } catch (_: Exception) {
                 }
                 Notifications.notifyInstallResult(context, "KSUBetaWatcher", true, null)
