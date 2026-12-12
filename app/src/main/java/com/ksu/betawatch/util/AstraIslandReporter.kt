@@ -24,6 +24,9 @@ import com.ksu.betawatch.ui.InstallActivity
 object AstraIslandReporter {
 
     private const val ACTIVITY_ID = "ksu-download"
+    private const val READY_ID = "ksu-install-ready"
+    private const val RESULT_ID = "ksu-install-result"
+    private const val INSTALL_ID = "ksu-install"
 
     private var client: IslandClient? = null
 
@@ -118,20 +121,27 @@ object AstraIslandReporter {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
+                // 结束下载进度条目，另起一条新的“下载完成，点击安装”岛提示
+                try {
+                    c.end(ACTIVITY_ID)
+                } catch (_: Throwable) {
+                }
                 val capsule = Capsule.Builder(IslandImage.symbol(BuiltinSymbol.CHECK))
                     .setTrailing(CapsuleTrailing.text("已完成"))
                     .build()
-                val card = ProgressCard.Builder("下载完成，点击安装")
+                val card = GenericCard.Builder("下载完成，点击安装")
                     .setSubtitle(label)
-                    .setProgress(1f)
+                    .setBody("点击这里开始安装")
+                    .setImage(IslandImage.symbol(BuiltinSymbol.CHECK))
                     .build()
-                val activity = IslandActivity.Builder(ACTIVITY_ID, capsule, card)
+                val activity = IslandActivity.Builder(INSTALL_ID, capsule, card)
                     .setPriority(Priority.HIGH)
+                    .setAlertOnStart(true)
                     .setAccentColor(0xFF1565C0.toInt())
                     .setOpenIntent(pending)
                     .setDismissPolicy(DismissPolicy.afterMillis(15 * 60_000L))
                     .build()
-                c.update(activity)
+                c.start(activity)
             } catch (_: Throwable) {
             }
         }.start()
@@ -152,7 +162,7 @@ object AstraIslandReporter {
                     .setBody(message ?: if (success) "$label 已安装" else "请检查安装器或重试")
                     .setImage(IslandImage.symbol(symbol))
                     .build()
-                val activity = IslandActivity.Builder(ACTIVITY_ID, capsule, card)
+                val activity = IslandActivity.Builder(INSTALL_ID, capsule, card)
                     .setPriority(Priority.HIGH)
                     .setDismissPolicy(DismissPolicy.afterMillis(8_000L))
                     .build()
@@ -166,7 +176,15 @@ object AstraIslandReporter {
     fun dismiss(context: Context) {
         Thread {
             try {
-                client?.takeIf { it.isReady }?.end(ACTIVITY_ID)
+                val c = client?.takeIf { it.isReady } ?: return@Thread
+                try {
+                    c.end(ACTIVITY_ID)
+                } catch (_: Throwable) {
+                }
+                try {
+                    c.end(INSTALL_ID)
+                } catch (_: Throwable) {
+                }
             } catch (_: Throwable) {
             }
         }.start()
@@ -177,10 +195,14 @@ object AstraIslandReporter {
             try {
                 val c = client
                 if (c != null && c.isReady) {
-                    c.end(
-                        ACTIVITY_ID,
-                        Outro(success, if (success) "${label} 下载完成" else "${label} 下载失败")
-                    )
+                    try {
+                        c.end(ACTIVITY_ID)
+                    } catch (_: Throwable) {
+                    }
+                    try {
+                        c.end(INSTALL_ID, Outro(success, if (success) "${label} 下载完成" else "${label} 下载失败"))
+                    } catch (_: Throwable) {
+                    }
                 }
                 c?.disconnect()
             } catch (_: Throwable) {
