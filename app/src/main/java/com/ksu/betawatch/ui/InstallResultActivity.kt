@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
+import com.ksu.betawatch.util.AstraIslandReporter
 import com.ksu.betawatch.util.Notifications
 
 /**
@@ -51,12 +52,14 @@ class InstallResultActivity : Activity() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 cancelInstallNotification()
+                AstraIslandReporter.dismiss(this)
                 Notifications.notifyInstallResult(this, label(), true, null)
                 finish()
             }
             else -> {
                 val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 cancelInstallNotification()
+                AstraIslandReporter.dismiss(this)
                 Notifications.notifyInstallResult(this, label(), false, "安装失败：${msg ?: status}")
                 finish()
             }

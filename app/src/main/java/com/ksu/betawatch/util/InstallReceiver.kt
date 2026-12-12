@@ -17,6 +17,10 @@ import java.io.File
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = Prefs(context)
+        try {
+            AstraIslandReporter.dismiss(context)
+        } catch (_: Exception) {
+        }
         when (intent.action) {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 deleteTemp(prefs.getPendingSelfTemp())

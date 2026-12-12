@@ -136,6 +136,16 @@ object AstraIslandReporter {
         }.start()
     }
 
+    /** 结束当前下载/安装卡片，让星河岛立即消失。 */
+    fun dismiss(context: Context) {
+        Thread {
+            try {
+                client?.takeIf { it.isReady }?.end(ACTIVITY_ID)
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
     fun finish(context: Context, label: String, success: Boolean) {
         Thread {
             try {

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import com.ksu.betawatch.util.ApkDownloader
+import com.ksu.betawatch.util.AstraIslandReporter
 import java.io.File
 
 /**
@@ -26,6 +27,8 @@ class InstallActivity : Activity() {
             return
         }
         val label = intent?.getStringExtra(EXTRA_LABEL).orEmpty().ifBlank { "安装包" }
+        // 用户已点开安装入口，岛上的“点击安装”卡片可以收掉了
+        AstraIslandReporter.dismiss(this)
         ApkDownloader.install(this, apk, label)
         finish()
     }
