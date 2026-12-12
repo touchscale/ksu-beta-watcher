@@ -48,6 +48,7 @@ class BuildRepository(private val context: Context) {
 
     fun getLastCheck(): Long = prefs.getLastCheck()
 
+    @Synchronized
     fun refresh(): Result {
         return try {
             val token = prefs.getToken().ifBlank { null }

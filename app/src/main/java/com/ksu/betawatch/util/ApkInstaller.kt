@@ -15,13 +15,14 @@ import java.io.File
 object ApkInstaller {
 
     fun install(context: Context, apk: File, label: String, fallback: () -> Unit) {
+        val installer = context.packageManager.packageInstaller
+        var sessionId = -1
         try {
-            val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL
             )
             params.setSize(apk.length())
-            val sessionId = installer.createSession(params)
+            sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
                 apk.inputStream().use { input ->
                     session.openWrite("base.apk", 0, apk.length()).use { out ->
@@ -41,6 +42,12 @@ object ApkInstaller {
                 session.commit(pending.intentSender)
             }
         } catch (e: Exception) {
+            if (sessionId >= 0) {
+                try {
+                    installer.abandonSession(sessionId)
+                } catch (_: Exception) {
+                }
+            }
             fallback()
         }
     }
