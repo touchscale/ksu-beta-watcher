@@ -47,9 +47,9 @@ jobs:
       - name: Decode signing keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ci-keystore.jks
 
-      - name: Build debug APK
+      - name: Build release APK
         run: |
-          gradle assembleDebug \
+          gradle assembleRelease \
             -PappVersionName=${{ steps.meta.outputs.vname }} \
             -PappVersionCode=${{ steps.meta.outputs.vcode }} \
             -PksStoreFile="$PWD/ci-keystore.jks" \
@@ -127,5 +127,5 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: v${{ steps.meta.outputs.vname }}
           body: ${{ steps.notes.outputs.changelog }}
-          files: app/build/outputs/apk/debug/*.apk
+          files: app/build/outputs/apk/release/*.apk
           prerelease: false
