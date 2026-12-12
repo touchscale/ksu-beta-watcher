@@ -1,6 +1,8 @@
 package com.ksu.betawatch.util
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import com.astraisland.sdk.BuiltinSymbol
 import com.astraisland.sdk.Capsule
 import com.astraisland.sdk.CapsuleTrailing
@@ -10,7 +12,9 @@ import com.astraisland.sdk.IslandCallback
 import com.astraisland.sdk.IslandClient
 import com.astraisland.sdk.IslandImage
 import com.astraisland.sdk.Outro
+import com.astraisland.sdk.Priority
 import com.astraisland.sdk.ProgressCard
+import com.ksu.betawatch.ui.InstallActivity
 
 /**
  * 把下载进度投送到「星流 / 星河岛」。
@@ -95,6 +99,41 @@ object AstraIslandReporter {
         } catch (_: Throwable) {
             false
         }
+    }
+
+    /** 下载完成：不结束岛内容，改成“点击安装”卡片，点按卡片可直接拉起安装。 */
+    fun showReady(context: Context, label: String, apkPath: String) {
+        Thread {
+            try {
+                val c = client ?: return@Thread
+                if (!c.isReady) return@Thread
+                val intent = Intent(context, InstallActivity::class.java)
+                    .putExtra(InstallActivity.EXTRA_APK_PATH, apkPath)
+                    .putExtra(InstallActivity.EXTRA_LABEL, label)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val pending = PendingIntent.getActivity(
+                    context,
+                    1004,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val capsule = Capsule.Builder(IslandImage.symbol(BuiltinSymbol.CHECK))
+                    .setTrailing(CapsuleTrailing.text("已完成"))
+                    .build()
+                val card = ProgressCard.Builder("下载完成，点击安装")
+                    .setSubtitle(label)
+                    .setProgress(1f)
+                    .build()
+                val activity = IslandActivity.Builder(ACTIVITY_ID, capsule, card)
+                    .setPriority(Priority.HIGH)
+                    .setAccentColor(0xFF1565C0.toInt())
+                    .setOpenIntent(pending)
+                    .setDismissPolicy(DismissPolicy.afterMillis(15 * 60_000L))
+                    .build()
+                c.update(activity)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     fun finish(context: Context, label: String, success: Boolean) {

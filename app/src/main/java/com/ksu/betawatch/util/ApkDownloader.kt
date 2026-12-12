@@ -93,7 +93,7 @@ object ApkDownloader {
                     Notifications.notifyInstallReady(context, apk.absolutePath, build.versionLabel)
                 }
                 Notifications.notifyDownloadDone(context, build.versionLabel)
-                AstraIslandReporter.finish(context, build.versionLabel, true)
+                AstraIslandReporter.showReady(context, build.versionLabel, apk.absolutePath)
                 onFinished?.invoke(true, null)
             } catch (e: Exception) {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
@@ -196,7 +196,7 @@ object ApkDownloader {
                 onProgress?.invoke(100)
                 // 自身更新固定走「下载完成，点击安装」通知，避免覆盖安装时进程被杀导致安装界面丢失
                 Notifications.notifyInstallReady(context, apk.absolutePath, "v$version")
-                AstraIslandReporter.finish(context, "v$version", true)
+                AstraIslandReporter.showReady(context, "v$version", apk.absolutePath)
                 onFinished?.invoke(true, null)
             } catch (e: Exception) {
                 val msg = "下载失败：${e.message ?: "未知错误"}"
