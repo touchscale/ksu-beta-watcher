@@ -66,7 +66,7 @@ gradle assembleRelease \
 
 `.github/workflows/build.yml`：
 - push 到 `main`（或手动 `workflow_dispatch`）→ 自动执行 `assembleRelease`，用仓库 Secrets 里的固定 keystore 签名。
-- 版本号：`1.3.<run_number-81>`（从 v1.3.0 起），versionCode = `130000 + (run_number-81)`。
+- 版本号：`1.3.<run_number-83>`（从 v1.3.0 起），versionCode = `130000 + (run_number-83)`。
 - 自动生成中英双语更新日志（提交信息机翻：MyMemory 重试 + Google 兜底）并创建 `build-<run_number>` Release，APK 名为 `KSUBetaWatcher-v<version>.apk`。
 
 ## 数据源
