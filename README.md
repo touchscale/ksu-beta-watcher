@@ -28,7 +28,7 @@
 ### 应用自身更新
 - 打开应用自动检查 GitHub Releases 新版本，也可手动「检查更新」；弹窗展示聚合的双语更新日志。
 - 下载进度显示在弹窗按钮与通知栏；下载完成后固定发「下载完成，点击安装」通知，点击后完成覆盖安装。
-- 版本号规则：`1.2.<构建号>`，versionCode = CI run_number。
+- 版本号规则：`1.3.<构建号>`，versionCode = 130000 + 构建号；仓库根目录 `min_version.txt` 指定最低可用版本，低于它的旧版本启动即弹出不可关闭的强制更新弹窗。
 
 ### 后台刷新与保活
 - **常驻监控服务** `MonitorService`：默认开启，可设 1~60 分钟；前台服务内循环刷新，另有 `AlarmManager`（可用精确闹钟时用 `setExactAndAllowWhileIdle`）+ `CheckReceiver` 兜底。
@@ -66,7 +66,7 @@ gradle assembleRelease \
 
 `.github/workflows/build.yml`：
 - push 到 `main`（或手动 `workflow_dispatch`）→ 自动执行 `assembleRelease`，用仓库 Secrets 里的固定 keystore 签名。
-- 版本号：`1.2.<run_number-42>`（从 v1.2.0 起），versionCode = run_number。
+- 版本号：`1.3.<run_number-81>`（从 v1.3.0 起），versionCode = `130000 + (run_number-81)`。
 - 自动生成中英双语更新日志（提交信息机翻：MyMemory 重试 + Google 兜底）并创建 `build-<run_number>` Release，APK 名为 `KSUBetaWatcher-v<version>.apk`。
 
 ## 数据源

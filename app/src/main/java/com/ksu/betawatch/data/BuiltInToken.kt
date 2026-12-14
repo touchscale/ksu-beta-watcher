@@ -14,8 +14,8 @@ import javax.crypto.spec.SecretKeySpec
 object BuiltInToken {
 
     private const val PASS = "KSUBetaWatcher::builtin::2024::v1"
-    private const val IV_B64 = "uxpRUF1fmlqul/du"
-    private const val CT_B64 = "fOD3YRu5Iy2IZAVQOxfbV4R6VVvD386EZq6eNZresc+h1zlv9ytPPTGMedyLoeeUAf/fvJ34a4pUvLmGUOHx5YlG+f6yUpebhcNZxYXoNA3E2/R/lp9pQFVRQcLWacKGBtIrzVMWTCHPXFuD8g=="
+    private const val IV_B64 = "JPxSpPZOENnml5aE"
+    private const val CT_B64 = "wo7YrrhOZ9sdkbDgSwxlOxJvtpFIV2DBmonEXXvyGWJt1/TQc6nrIqjiFQe2NrRWYqIxhiNyfuRf5uziJYcj0OHCepU2oTOUxNRyu0CjnbhUgGVwW17dwx//CQfemT/x2Ll+jKaxfxaMtqsq0g=="
 
     @Volatile
     private var cached: String? = null

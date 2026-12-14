@@ -232,6 +232,13 @@ class MainActivity : AppCompatActivity() {
             val result = UpdateChecker.check(this, repo.getToken())
             runOnUiThread {
                 when (result) {
+                    is UpdateChecker.Result.Forced -> {
+                        android.util.Log.i("KSUBeta", "forced update required: ${result.info.latestVersion}")
+                        if (!forcedDialogShowing) {
+                            forcedDialogShowing = true
+                            showUpdateDialog(result.info, forced = true)
+                        }
+                    }
                     is UpdateChecker.Result.Update -> {
                         android.util.Log.i("KSUBeta", "update available: ${result.info.latestVersion}")
                         val info = result.info
@@ -254,7 +261,9 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun showUpdateDialog(info: UpdateChecker.Info) {
+    private var forcedDialogShowing = false
+
+    private fun showUpdateDialog(info: UpdateChecker.Info, forced: Boolean = false) {
         val sb = StringBuilder()
         sb.append("当前版本：v${info.currentVersion}\n")
         sb.append("最新版本：v${info.latestVersion}\n\n")
@@ -274,16 +283,26 @@ class MainActivity : AppCompatActivity() {
             setTextIsSelectable(true)
         }
         val scroll = ScrollView(this).apply { addView(tv) }
+        if (forced) {
+            sb.insert(0, "当前版本已停止使用，必须更新到 v${info.latestVersion} 后才能继续。\n\n")
+            tv.text = sb.toString()
+        }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("发现新版本 v${info.latestVersion}")
+            .setTitle(if (forced) "必须更新 v${info.latestVersion}" else "发现新版本 v${info.latestVersion}")
             .setView(scroll)
-            .setPositiveButton("下载", null)
-            .setNegativeButton("以后再说", null)
+            .setPositiveButton(if (forced) "立即更新" else "下载", null)
+            .setNegativeButton(if (forced) "退出应用" else "以后再说") { _, _ ->
+                if (forced) finishAffinity()
+            }
+            .setCancelable(!forced)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 startSelfUpdate(info, dialog)
             }
+        }
+        dialog.setOnDismissListener {
+            if (forced) forcedDialogShowing = false
         }
         dialog.show()
     }

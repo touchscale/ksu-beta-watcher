@@ -37,6 +37,8 @@ object UpdateChecker {
 
     sealed class Result {
         data class Update(val info: Info) : Result()
+        /** 当前版本低于 min_version.txt 要求，必须更新后才能继续使用。 */
+        data class Forced(val info: Info) : Result()
         object NoUpdate : Result()
         data class Error(val message: String) : Result()
     }
@@ -66,7 +68,13 @@ object UpdateChecker {
         if (releases.isEmpty()) return Result.Error("未获取到发布版本")
         val latest = releases.first()
         val latestVer = latest.name.removePrefix("v").ifBlank { latest.tag.removePrefix("build-") }
-        if (compareVersion(latestVer, curVer) <= 0) return Result.NoUpdate
+        val minVer = try {
+            fetchMinVersion(token)
+        } catch (e: Exception) {
+            null
+        }
+        val forced = !minVer.isNullOrBlank() && compareVersion(curVer, minVer) < 0
+        if (!forced && compareVersion(latestVer, curVer) <= 0) return Result.NoUpdate
 
         // 取所有比当前版本新的发布，按时间从旧到新，聚合日志
         val newer = releases
@@ -87,7 +95,24 @@ object UpdateChecker {
             }
             if (entries.size >= 30) break
         }
-        return Result.Update(Info(latestVer, curVer, entries, latest.url, latest.apkAssetId, latest.apkUrl))
+        val info = Info(latestVer, curVer, entries, latest.url, latest.apkAssetId, latest.apkUrl)
+        return if (forced) Result.Forced(info) else Result.Update(info)
+    }
+
+    /** 读取仓库根目录的 min_version.txt（当前要求的最低版本）。 */
+    private fun fetchMinVersion(token: String?): String? {
+        val url = "https://api.github.com/repos/$OWNER/$REPO/contents/min_version.txt"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", UA)
+            setRequestProperty("Accept", "application/vnd.github.raw")
+            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+            connectTimeout = 20000
+            readTimeout = 30000
+        }
+        if (conn.responseCode !in 200..299) return null
+        val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+        val m = Regex("""\d+(?:\.\d+)+""").find(body) ?: return null
+        return m.value
     }
 
     /** 解析 release body 为 (中文列表, 英文列表)。 */
