@@ -77,14 +77,23 @@ object GitHubApi {
 
     /** 找到某次构建的最终 manager APK 产物，返回 (artifactId, sizeBytes)，找不到返回 null。 */
     fun findManagerArtifact(runId: Long, token: String?): Pair<Long, Long>? {
-        val url = "$API/repos/$OWNER/$REPO/actions/runs/$runId/artifacts"
-        val body = httpGet(url, token)
-        val arr = JSONObject(body).getJSONArray("artifacts")
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            if (o.optString("name") == "manager" && !o.optBoolean("expired", false)) {
-                return o.getLong("id") to o.optLong("size_in_bytes", 0)
+        // 一次构建可能有 30+ 个产物（各内核 LKM、ksud 等），manager 往往排在最后，
+        // API 默认每页只返回 30 条，必须翻页才能找到。
+        var page = 1
+        while (page <= 10) {
+            val url = "$API/repos/$OWNER/$REPO/actions/runs/$runId/artifacts?per_page=100&page=$page"
+            val body = httpGet(url, token)
+            val root = JSONObject(body)
+            val arr = root.getJSONArray("artifacts")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("name") == "manager" && !o.optBoolean("expired", false)) {
+                    return o.getLong("id") to o.optLong("size_in_bytes", 0)
+                }
             }
+            val total = root.optInt("total_count", 0)
+            if (page * 100 >= total || arr.length() < 100) break
+            page++
         }
         return null
     }
