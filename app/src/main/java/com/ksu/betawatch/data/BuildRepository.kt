@@ -68,7 +68,7 @@ class BuildRepository(private val context: Context) {
                 val changelog = when {
                     // 之前翻译失败而缓存成英文原文的条目，这里重试翻译
                     cachedValid -> cachedCl.map { e ->
-                        if (e.zh.trim() == e.subject.trim()) e.copy(zh = localizeSubject(e.subject)) else e
+                        if (e.zhSubject.trim() == e.subject.trim()) e.copy(zhSubject = localizeSubject(e.subject)) else e
                     }
                     prev != null && prev.shaFull.isNotBlank() && prev.shaFull != b.shaFull ->
                         buildChangelog(prev.shaFull, b.shaFull, token)
