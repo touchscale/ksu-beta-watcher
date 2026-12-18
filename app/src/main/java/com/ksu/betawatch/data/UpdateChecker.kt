@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import com.ksu.betawatch.util.Translator
 
 /**
  * 检查本应用自身在 GitHub 上的新版本（对比当前安装版本），并生成中英文更新日志。
@@ -193,23 +194,7 @@ object UpdateChecker {
         return out
     }
 
-    private fun translate(text: String): String? {
-        return try {
-            val q = URLEncoder.encode(text, "UTF-8")
-            val url = "https://api.mymemory.translated.net/get?q=$q&langpair=en%7Czh-CN"
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                setRequestProperty("User-Agent", UA)
-                connectTimeout = 15000
-                readTimeout = 15000
-            }
-            if (conn.responseCode !in 200..299) return null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val t = JSONObject(body).getJSONObject("responseData").optString("translatedText", "")
-            if (t.isBlank() || t.equals(text, ignoreCase = true)) null else t
-        } catch (e: Exception) {
-            null
-        }
-    }
+    private fun translate(text: String): String? = Translator.enToZh(text)
 
     private fun compareVersion(a: String, b: String): Int {
         val pa = a.split(".", "-").mapNotNull { it.toIntOrNull() }

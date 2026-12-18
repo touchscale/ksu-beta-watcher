@@ -66,7 +66,10 @@ class BuildRepository(private val context: Context) {
                 val cachedCl = cached[b.runId]?.changelog.orEmpty()
                 val cachedValid = cachedCl.isNotEmpty() && cachedCl.any { it.subject.isNotBlank() }
                 val changelog = when {
-                    cachedValid -> cachedCl
+                    // 之前翻译失败而缓存成英文原文的条目，这里重试翻译
+                    cachedValid -> cachedCl.map { e ->
+                        if (e.zh.trim() == e.subject.trim()) e.copy(zh = localizeSubject(e.subject)) else e
+                    }
                     prev != null && prev.shaFull.isNotBlank() && prev.shaFull != b.shaFull ->
                         buildChangelog(prev.shaFull, b.shaFull, token)
                     else -> emptyList()
@@ -117,11 +120,21 @@ class BuildRepository(private val context: Context) {
             emptyList()
         }
         return raw.map { c ->
-            val zhSubject = prefs.getTranslation(c.subject)
-                ?: Translator.enToZh(c.subject)?.also { prefs.putTranslation(c.subject, it) }
-                ?: c.subject
-            CommitEntry(c.subject, zhSubject, c.author)
+            CommitEntry(c.subject, localizeSubject(c.subject), c.author)
         }
+    }
+
+    /** 取提交信息的中文译文；优先用有效缓存，失败时原样返回。 */
+    private fun localizeSubject(subject: String): String {
+        if (Translator.hasCjk(subject)) return subject
+        val cached = prefs.getTranslation(subject)?.trim()
+        if (!cached.isNullOrEmpty() && !cached.equals(subject.trim(), ignoreCase = true)) return cached
+        val z = Translator.enToZh(subject)?.trim()
+        if (!z.isNullOrEmpty() && !z.equals(subject.trim(), ignoreCase = true)) {
+            prefs.putTranslation(subject, z)
+            return z
+        }
+        return subject
     }
 
     private fun checkAndNotify(builds: List<Build>) {
