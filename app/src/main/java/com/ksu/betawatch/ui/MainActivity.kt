@@ -532,7 +532,7 @@ class MainActivity : AppCompatActivity() {
         dlg.show()
     }
 
-    /** 下载代理开关：开启后内测包与自身更新走 gh.dpik.top。 */
+    /** 下载代理开关：开启后内测包与自身更新走 cfgh.ikgy.top。 */
     /** 后台刷新：常驻前台服务 + 自定义间隔。 */
     private fun showMonitorDialog() {
         val p = Prefs(this)
